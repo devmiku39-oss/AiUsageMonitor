@@ -6,7 +6,9 @@ namespace AiUsageMonitor.Models;
 public enum ProviderKind
 {
     Claude,
-    Antigravity
+    AntigravityGemini,
+    AntigravityClaudeGpt,
+    Codex
 }
 
 public enum ProviderAvailability
@@ -64,6 +66,8 @@ public sealed class ProviderUsage
     public ProviderAvailability Availability { get; init; } = ProviderAvailability.Loading;
     public string? StatusMessage { get; init; }
     public string? DetailHint { get; init; }
+    public string? InstallCommand { get; init; }
+    public string? DocsUrl { get; init; }
     public QuotaWindow? FiveHour { get; init; }
     public QuotaWindow? SevenDay { get; init; }
     public List<ModelGroupQuota> ModelGroups { get; init; } = new();

@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -41,7 +43,7 @@ public partial class TaskbarWidgetWindow : Window
         _coordinator.StateChanged += () => Dispatcher.BeginInvoke(UpdateUsageDisplay);
         _settingsService.SettingsChanged += _ => Dispatcher.BeginInvoke(() =>
         {
-            UpdateVisibilityAndLayout();
+            UpdateUsageDisplay();
             PositionOnTaskbar();
         });
 
@@ -65,22 +67,38 @@ public partial class TaskbarWidgetWindow : Window
         return new Rect(Left, Top, ActualWidth, ActualHeight);
     }
 
+    private bool HasAnyVisibleProvider()
+    {
+        var s = _settingsService.Current;
+        return s.ShowClaude || s.ShowAntigravityGemini || s.ShowAntigravityClaudeGpt || s.ShowCodex;
+    }
+
     public void UpdateUsageDisplay()
     {
         var now = DateTimeOffset.UtcNow;
-        var settings = _settingsService.Current;
+        var s = _settingsService.Current;
 
-        ClaudePanel.Visibility = settings.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
-        AntigravityPanel.Visibility = settings.ShowAntigravity ? Visibility.Visible : Visibility.Collapsed;
-        ClaudePanel.Margin = settings.ShowAntigravity ? new Thickness(0, 0, 14, 0) : new Thickness(0);
+        ClaudePanel.Visibility = s.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
+        AgyGeminiPanel.Visibility = s.ShowAntigravityGemini ? Visibility.Visible : Visibility.Collapsed;
+        AgyClaudeGptPanel.Visibility = s.ShowAntigravityClaudeGpt ? Visibility.Visible : Visibility.Collapsed;
+        CodexPanel.Visibility = s.ShowCodex ? Visibility.Visible : Visibility.Collapsed;
 
-        // Claude
-        var claude = _coordinator.ClaudeUsage;
-        ApplyProviderToRing(claude, now, ClaudeRing, ClaudeFiveText, ClaudeSevenText);
+        // Apply uniform 12px spacing between visible items only (no trailing margin)
+        var visiblePanels = new[] { ClaudePanel, AgyGeminiPanel, AgyClaudeGptPanel, CodexPanel }
+            .Where(p => p.Visibility == Visibility.Visible)
+            .ToArray();
 
-        // Antigravity
-        var agy = _coordinator.AntigravityUsage;
-        ApplyProviderToRing(agy, now, AntigravityRing, AntigravityFiveText, AntigravitySevenText);
+        for (int i = 0; i < visiblePanels.Length; i++)
+        {
+            visiblePanels[i].Margin = (i < visiblePanels.Length - 1)
+                ? new Thickness(0, 0, 12, 0)
+                : new Thickness(0);
+        }
+
+        ApplyProviderToRing(_coordinator.ClaudeUsage, now, ClaudeRing, ClaudeFiveText, ClaudeSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, now, AgyGeminiRing, AgyGeminiFiveText, AgyGeminiSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, now, AgyClaudeGptRing, AgyClaudeGptFiveText, AgyClaudeGptSevenText);
+        ApplyProviderToRing(_coordinator.CodexUsage, now, CodexRing, CodexFiveText, CodexSevenText);
 
         UpdateVisibilityAndLayout();
     }
@@ -89,8 +107,8 @@ public partial class TaskbarWidgetWindow : Window
         ProviderUsage usage,
         DateTimeOffset now,
         Controls.DualRingControl ring,
-        System.Windows.Controls.TextBlock fiveText,
-        System.Windows.Controls.TextBlock sevenText)
+        TextBlock fiveText,
+        TextBlock sevenText)
     {
         ring.HasData = usage.HasData;
 
@@ -159,7 +177,7 @@ public partial class TaskbarWidgetWindow : Window
     private void UpdateVisibilityAndLayout()
     {
         var s = _settingsService.Current;
-        var shouldShow = s.ShowTaskbarWidget && (s.ShowClaude || s.ShowAntigravity) && !_isHiddenByFullscreen;
+        var shouldShow = s.ShowTaskbarWidget && HasAnyVisibleProvider() && !_isHiddenByFullscreen;
 
         if (shouldShow)
         {
@@ -181,7 +199,7 @@ public partial class TaskbarWidgetWindow : Window
     private void MaintainTaskbarDock()
     {
         var settings = _settingsService.Current;
-        if (!settings.ShowTaskbarWidget || (!settings.ShowClaude && !settings.ShowAntigravity))
+        if (!settings.ShowTaskbarWidget || !HasAnyVisibleProvider())
         {
             if (Visibility == Visibility.Visible) Hide();
             return;
@@ -229,11 +247,10 @@ public partial class TaskbarWidgetWindow : Window
         if (Math.Abs(Height - widgetHeight) > 0.5)
             Height = widgetHeight;
 
-        var widthDip = ActualWidth > 10 ? ActualWidth : 168;
+        var widthDip = ActualWidth > 10 ? ActualWidth : 240;
         var targetLeft = notifyLeftDip - widthDip + _settingsService.Current.TaskbarOffsetX;
         var targetTop = tbTopDip + (tbHeightDip - Height) / 2.0;
 
-        // Clamp within taskbar horizontal bounds
         var minLeft = tbRect.Left / scaleX + 8;
         var maxLeft = tbRect.Right / scaleX - widthDip - 8;
         targetLeft = Math.Clamp(targetLeft, minLeft, Math.Max(minLeft, maxLeft));

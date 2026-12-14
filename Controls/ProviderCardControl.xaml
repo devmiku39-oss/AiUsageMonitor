@@ -1,0 +1,268 @@
+<UserControl x:Class="AiUsageMonitor.Controls.ProviderCardControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AiUsageMonitor.Controls">
+
+    <Border Background="{StaticResource CardBgBrush}"
+            BorderBrush="{StaticResource CardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="14,12">
+        <StackPanel>
+            <!-- Card Header -->
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Brand Icon Container (4 variants, toggled by ProviderKind) -->
+                    <Grid Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <!-- Claude Starburst -->
+                        <Canvas x:Name="ClaudeIcon" Visibility="Collapsed" Width="20" Height="20">
+                            <Line X1="10" Y1="2" X2="10" Y2="18" Stroke="#E27D5F" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <Line X1="2" Y1="10" X2="18" Y2="10" Stroke="#E27D5F" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <Line X1="4.3" Y1="4.3" X2="15.7" Y2="15.7" Stroke="#E27D5F" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <Line X1="15.7" Y1="4.3" X2="4.3" Y2="15.7" Stroke="#E27D5F" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <Ellipse Canvas.Left="7.4" Canvas.Top="7.4" Width="5.2" Height="5.2" Fill="#E27D5F" />
+                        </Canvas>
+
+                        <!-- Antigravity Gemini Arch -->
+                        <Canvas x:Name="AgyGeminiIcon" Visibility="Collapsed" Width="20" Height="20">
+                            <Path Data="M 3,18 C 6,11 7.6,2 10,2 C 12.4,2 14,11 17,18 L 13.8,18 C 12.2,13.4 11.2,9.8 10,9.8 C 8.8,9.8 7.8,13.4 6.2,18 Z">
+                                <Path.Fill>
+                                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                        <GradientStop Color="#F5C242" Offset="0.0" />
+                                        <GradientStop Color="#EF6256" Offset="0.26" />
+                                        <GradientStop Color="#38BD94" Offset="0.54" />
+                                        <GradientStop Color="#3B82F6" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Path.Fill>
+                            </Path>
+                        </Canvas>
+
+                        <!-- Antigravity Claude/GPT Arch (Violet-Rose-Coral) -->
+                        <Canvas x:Name="AgyClaudeGptIcon" Visibility="Collapsed" Width="20" Height="20">
+                            <Path Data="M 3,18 C 6,11 7.6,2 10,2 C 12.4,2 14,11 17,18 L 13.8,18 C 12.2,13.4 11.2,9.8 10,9.8 C 8.8,9.8 7.8,13.4 6.2,18 Z">
+                                <Path.Fill>
+                                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                        <GradientStop Color="#C084FC" Offset="0.0" />
+                                        <GradientStop Color="#F472B6" Offset="0.48" />
+                                        <GradientStop Color="#FB923C" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Path.Fill>
+                            </Path>
+                        </Canvas>
+
+                        <!-- Codex Geometric Hex Blossom -->
+                        <Canvas x:Name="CodexIcon" Visibility="Collapsed" Width="20" Height="20">
+                            <Ellipse Canvas.Left="6.2" Canvas.Top="2.2" Width="7.6" Height="7.6" Stroke="#34D399" StrokeThickness="1.7" />
+                            <Ellipse Canvas.Left="9.6" Canvas.Top="4.2" Width="7.6" Height="7.6" Stroke="#34D399" StrokeThickness="1.7" />
+                            <Ellipse Canvas.Left="9.6" Canvas.Top="8.2" Width="7.6" Height="7.6" Stroke="#34D399" StrokeThickness="1.7" />
+                            <Ellipse Canvas.Left="6.2" Canvas.Top="10.2" Width="7.6" Height="7.6" Stroke="#34D399" StrokeThickness="1.7" />
+                            <Ellipse Canvas.Left="2.8" Canvas.Top="8.2" Width="7.6" Height="7.6" Stroke="#34D399" StrokeThickness="1.7" />
+                            <Ellipse Canvas.Left="2.8" Canvas.Top="4.2" Width="7.6" Height="7.6" Stroke="#34D399" StrokeThickness="1.7" />
+                        </Canvas>
+                    </Grid>
+
+                    <TextBlock x:Name="TitleText"
+                               Text="Provider"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="14.5"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+
+                    <Border x:Name="PlanBadge"
+                            Visibility="Collapsed"
+                            Background="#18FFFFFF"
+                            BorderBrush="#24FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="6,1.5"
+                            Margin="7,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="PlanText"
+                                   Text=""
+                                   FontFamily="{StaticResource AppFont}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#C8D0DF" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Pace Badge -->
+                <Border x:Name="PaceBadge"
+                        Grid.Column="1"
+                        CornerRadius="10"
+                        Padding="9,2.5"
+                        BorderThickness="1"
+                        VerticalAlignment="Center"
+                        Background="#18FFFFFF"
+                        BorderBrush="#28FFFFFF">
+                    <TextBlock x:Name="PaceBadgeText"
+                               Text="読込中"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="10.5"
+                               FontWeight="SemiBold"
+                               Foreground="#B0B8C8" />
+                </Border>
+            </Grid>
+
+            <!-- Data Content -->
+            <StackPanel x:Name="DataPanel" Visibility="Collapsed">
+                <!-- Primary (5-Hour) Window -->
+                <Grid Margin="0,0,0,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="FiveLabelText"
+                               Text="5時間枠"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="#EEF2F8" />
+                    <TextBlock x:Name="FiveResetText"
+                               Grid.Column="1"
+                               Text="--"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <controls:PaceProgressBar x:Name="FiveBar"
+                                          Height="13"
+                                          Margin="0,0,0,4" />
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="FiveUsedText"
+                               Text="--% 使用済み"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#DCE3EF" />
+                    <TextBlock x:Name="FivePaceText"
+                               Grid.Column="1"
+                               Text=""
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Right"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,9" />
+
+                <!-- Secondary (7-Day) Window -->
+                <Grid Margin="0,0,0,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SevenLabelText"
+                               Text="7日間（週次）"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="#EEF2F8" />
+                    <TextBlock x:Name="SevenResetText"
+                               Grid.Column="1"
+                               Text="--"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <controls:PaceProgressBar x:Name="SevenBar"
+                                          Height="13"
+                                          Margin="0,0,0,4" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SevenUsedText"
+                               Text="--% 使用済み"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#DCE3EF" />
+                    <TextBlock x:Name="SevenPaceText"
+                               Grid.Column="1"
+                               Text=""
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Right"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <!-- Optional Breakdown -->
+                <Border x:Name="BreakdownContainer"
+                        Visibility="Collapsed"
+                        Background="#0DFFFFFF"
+                        CornerRadius="7"
+                        Padding="9,4.5"
+                        Margin="0,9,0,0">
+                    <TextBlock x:Name="BreakdownText"
+                               FontFamily="{StaticResource AppFont}"
+                               FontSize="10.5"
+                               Foreground="#9AA4B6"
+                               TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Optional Cache Notice -->
+                <TextBlock x:Name="CacheNoticeText"
+                           Visibility="Collapsed"
+                           FontFamily="{StaticResource AppFont}"
+                           FontSize="10.5"
+                           Foreground="#FBBF24"
+                           Margin="0,6,0,0" />
+            </StackPanel>
+
+            <!-- Status / Setup Guidance Panel -->
+            <StackPanel x:Name="StatusPanel">
+                <TextBlock x:Name="StatusTitle"
+                           Text="データを取得しています..."
+                           FontFamily="{StaticResource AppFont}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="#D8DFEC"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="StatusHint"
+                           Text=""
+                           FontFamily="{StaticResource AppFont}"
+                           FontSize="11"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,3,0,0" />
+
+                <WrapPanel x:Name="ActionPanel"
+                           Visibility="Collapsed"
+                           Orientation="Horizontal"
+                           Margin="0,9,0,0">
+                    <Button x:Name="CopyCommandBtn"
+                            Content="導入コマンドをコピー"
+                            Style="{StaticResource AccentPillButtonStyle}"
+                            Margin="0,0,8,0"
+                            Click="CopyCommandBtn_Click" />
+                    <Button x:Name="OpenDocsBtn"
+                            Content="公式ガイドを開く"
+                            Style="{StaticResource GlassPillButtonStyle}"
+                            Click="OpenDocsBtn_Click" />
+                </WrapPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

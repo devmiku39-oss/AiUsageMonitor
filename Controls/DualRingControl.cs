@@ -139,13 +139,20 @@ public sealed class DualRingControl : FrameworkElement
 
         // Center brand logo
         var iconRadius = Math.Max(4.0, innerRadius - (innerThickness / 2.0) - 2.3);
-        if (ProviderKind == ProviderKind.Claude)
+        switch (ProviderKind)
         {
-            DrawClaudeStarburst(dc, center, iconRadius, HasData ? 1.0 : 0.55);
-        }
-        else
-        {
-            DrawAntigravityLogo(dc, center, iconRadius, HasData ? 1.0 : 0.72);
+            case ProviderKind.Claude:
+                DrawClaudeStarburst(dc, center, iconRadius, HasData ? 1.0 : 0.55);
+                break;
+            case ProviderKind.AntigravityGemini:
+                DrawAntigravityLogo(dc, center, iconRadius, isClaudeGptGroup: false, HasData ? 1.0 : 0.72);
+                break;
+            case ProviderKind.AntigravityClaudeGpt:
+                DrawAntigravityLogo(dc, center, iconRadius, isClaudeGptGroup: true, HasData ? 1.0 : 0.72);
+                break;
+            case ProviderKind.Codex:
+                DrawCodexEmblem(dc, center, iconRadius, HasData ? 1.0 : 0.60);
+                break;
         }
     }
 
@@ -224,7 +231,7 @@ public sealed class DualRingControl : FrameworkElement
         dc.DrawEllipse(new SolidColorBrush(color), null, center, radius * 0.22, radius * 0.22);
     }
 
-    private static void DrawAntigravityLogo(DrawingContext dc, Point center, double radius, double opacity)
+    private static void DrawAntigravityLogo(DrawingContext dc, Point center, double radius, bool isClaudeGptGroup, double opacity)
     {
         var grad = new LinearGradientBrush
         {
@@ -232,10 +239,22 @@ public sealed class DualRingControl : FrameworkElement
             EndPoint = new Point(0.5, 1.0),
             Opacity = opacity
         };
-        grad.GradientStops.Add(new GradientStop(Color.FromRgb(245, 194, 66), 0.00));
-        grad.GradientStops.Add(new GradientStop(Color.FromRgb(239, 98, 86), 0.25));
-        grad.GradientStops.Add(new GradientStop(Color.FromRgb(56, 189, 148), 0.50));
-        grad.GradientStops.Add(new GradientStop(Color.FromRgb(59, 130, 246), 1.00));
+
+        if (isClaudeGptGroup)
+        {
+            // Distinct Violet -> Rose -> Warm Coral arch for Antigravity Claude/GPT group
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(192, 132, 252), 0.00));
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(244, 114, 182), 0.45));
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(251, 146, 60), 1.00));
+        }
+        else
+        {
+            // Classic Antigravity Gemini rainbow-blue arch
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(245, 194, 66), 0.00));
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(239, 98, 86), 0.25));
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(56, 189, 148), 0.50));
+            grad.GradientStops.Add(new GradientStop(Color.FromRgb(59, 130, 246), 1.00));
+        }
         grad.Freeze();
 
         var w = radius * 1.48;
@@ -243,7 +262,6 @@ public sealed class DualRingControl : FrameworkElement
         var left = center.X - w / 2.0;
         var top = center.Y - h / 2.0;
 
-        // Stylized smooth Antigravity arch 'A'
         var geom = new StreamGeometry();
         using (var ctx = geom.Open())
         {
@@ -274,6 +292,28 @@ public sealed class DualRingControl : FrameworkElement
         dc.DrawGeometry(grad, null, geom);
     }
 
+    private static void DrawCodexEmblem(DrawingContext dc, Point center, double radius, double opacity)
+    {
+        // Geometric hexagonal knot inspired by OpenAI / Codex in crisp emerald-teal
+        var color = Color.FromArgb((byte)(255 * opacity), 52, 211, 153);
+        var pen = new Pen(new SolidColorBrush(color), Math.Max(1.15, radius * 0.22))
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round
+        };
+
+        var loopOffset = radius * 0.34;
+        var loopRadius = radius * 0.42;
+
+        for (int i = 0; i < 6; i++)
+        {
+            var angle = (i * 60.0 - 90.0) * Math.PI / 180.0;
+            var cx = center.X + loopOffset * Math.Cos(angle);
+            var cy = center.Y + loopOffset * Math.Sin(angle);
+            dc.DrawEllipse(null, pen, new Point(cx, cy), loopRadius, loopRadius);
+        }
+    }
+
     private static Brush GetRingBrush(ProviderKind kind, double percent, PaceLevel level)
     {
         if (percent >= 90 || level == PaceLevel.Critical)
@@ -285,9 +325,14 @@ public sealed class DualRingControl : FrameworkElement
         if (level == PaceLevel.Elevated || percent >= 65)
             return FreezeBrush(Color.FromRgb(245, 166, 62)); // Amber
 
-        return kind == ProviderKind.Claude
-            ? FreezeBrush(Color.FromRgb(242, 149, 107)) // Claude Terracotta-Peach
-            : FreezeBrush(Color.FromRgb(96, 165, 250));  // Antigravity Sky Blue
+        return kind switch
+        {
+            ProviderKind.Claude => FreezeBrush(Color.FromRgb(242, 149, 107)),              // Claude Terracotta-Peach
+            ProviderKind.AntigravityGemini => FreezeBrush(Color.FromRgb(96, 165, 250)),    // Gemini Sky Blue
+            ProviderKind.AntigravityClaudeGpt => FreezeBrush(Color.FromRgb(192, 132, 252)),// Claude/GPT Violet
+            ProviderKind.Codex => FreezeBrush(Color.FromRgb(52, 211, 153)),                // Codex Emerald
+            _ => FreezeBrush(Color.FromRgb(96, 165, 250))
+        };
     }
 
     private static SolidColorBrush FreezeBrush(Color color)

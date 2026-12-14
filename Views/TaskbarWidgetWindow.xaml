@@ -47,19 +47,17 @@
         </Border.ContextMenu>
 
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <!-- Claude Item -->
+            <!-- 1. Claude Code -->
             <StackPanel x:Name="ClaudePanel"
                         Orientation="Horizontal"
                         VerticalAlignment="Center"
-                        Margin="0,0,14,0">
+                        ToolTip="Claude Code（外周: 5時間 / 内周: 7日間）">
                 <controls:DualRingControl x:Name="ClaudeRing"
                                           Width="34"
                                           Height="34"
                                           ProviderKind="{x:Static models:ProviderKind.Claude}"
                                           VerticalAlignment="Center" />
-                <StackPanel VerticalAlignment="Center"
-                            Margin="6,0,0,0"
-                            MinWidth="30">
+                <StackPanel VerticalAlignment="Center" Margin="5,0,0,0" MinWidth="29">
                     <TextBlock x:Name="ClaudeFiveText"
                                Text="--%"
                                FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
@@ -83,19 +81,18 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Antigravity Item -->
-            <StackPanel x:Name="AntigravityPanel"
+            <!-- 2. Antigravity (Gemini 群) -->
+            <StackPanel x:Name="AgyGeminiPanel"
                         Orientation="Horizontal"
-                        VerticalAlignment="Center">
-                <controls:DualRingControl x:Name="AntigravityRing"
+                        VerticalAlignment="Center"
+                        ToolTip="Antigravity Gemini 群（外周: 5時間 / 内周: 7日間）">
+                <controls:DualRingControl x:Name="AgyGeminiRing"
                                           Width="34"
                                           Height="34"
-                                          ProviderKind="{x:Static models:ProviderKind.Antigravity}"
+                                          ProviderKind="{x:Static models:ProviderKind.AntigravityGemini}"
                                           VerticalAlignment="Center" />
-                <StackPanel VerticalAlignment="Center"
-                            Margin="6,0,0,0"
-                            MinWidth="30">
-                    <TextBlock x:Name="AntigravityFiveText"
+                <StackPanel VerticalAlignment="Center" Margin="5,0,0,0" MinWidth="29">
+                    <TextBlock x:Name="AgyGeminiFiveText"
                                Text="--%"
                                FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
                                FontSize="12.5"
@@ -105,7 +102,75 @@
                                LineHeight="15"
                                LineStackingStrategy="BlockLineHeight"
                                Effect="{StaticResource TaskbarTextShadow}" />
-                    <TextBlock x:Name="AntigravitySevenText"
+                    <TextBlock x:Name="AgyGeminiSevenText"
+                               Text="--%"
+                               FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="#8590A3"
+                               TextAlignment="Right"
+                               LineHeight="15"
+                               LineStackingStrategy="BlockLineHeight"
+                               Effect="{StaticResource TaskbarTextShadow}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 3. Antigravity (Claude / GPT 群) -->
+            <StackPanel x:Name="AgyClaudeGptPanel"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        ToolTip="Antigravity Claude / GPT 群（外周: 5時間 / 内周: 7日間）">
+                <controls:DualRingControl x:Name="AgyClaudeGptRing"
+                                          Width="34"
+                                          Height="34"
+                                          ProviderKind="{x:Static models:ProviderKind.AntigravityClaudeGpt}"
+                                          VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center" Margin="5,0,0,0" MinWidth="29">
+                    <TextBlock x:Name="AgyClaudeGptFiveText"
+                               Text="--%"
+                               FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="#9FA8BA"
+                               TextAlignment="Right"
+                               LineHeight="15"
+                               LineStackingStrategy="BlockLineHeight"
+                               Effect="{StaticResource TaskbarTextShadow}" />
+                    <TextBlock x:Name="AgyClaudeGptSevenText"
+                               Text="--%"
+                               FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="#8590A3"
+                               TextAlignment="Right"
+                               LineHeight="15"
+                               LineStackingStrategy="BlockLineHeight"
+                               Effect="{StaticResource TaskbarTextShadow}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 4. Codex -->
+            <StackPanel x:Name="CodexPanel"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        ToolTip="Codex（外周: 5時間 / 内周: 7日間）">
+                <controls:DualRingControl x:Name="CodexRing"
+                                          Width="34"
+                                          Height="34"
+                                          ProviderKind="{x:Static models:ProviderKind.Codex}"
+                                          VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center" Margin="5,0,0,0" MinWidth="29">
+                    <TextBlock x:Name="CodexFiveText"
+                               Text="--%"
+                               FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="#9FA8BA"
+                               TextAlignment="Right"
+                               LineHeight="15"
+                               LineStackingStrategy="BlockLineHeight"
+                               Effect="{StaticResource TaskbarTextShadow}" />
+                    <TextBlock x:Name="CodexSevenText"
                                Text="--%"
                                FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI"
                                FontSize="12.5"

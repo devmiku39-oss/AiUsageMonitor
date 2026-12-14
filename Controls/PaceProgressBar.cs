@@ -117,6 +117,16 @@ public sealed class PaceProgressBar : FrameworkElement
             c1 = Color.FromRgb(242, 160, 114);
             c2 = Color.FromRgb(235, 119, 84);
         }
+        else if (kind == ProviderKind.AntigravityClaudeGpt)
+        {
+            c1 = Color.FromRgb(168, 85, 247);
+            c2 = Color.FromRgb(244, 114, 182);
+        }
+        else if (kind == ProviderKind.Codex)
+        {
+            c1 = Color.FromRgb(52, 211, 153);
+            c2 = Color.FromRgb(20, 184, 166);
+        }
         else
         {
             c1 = Color.FromRgb(56, 189, 248);

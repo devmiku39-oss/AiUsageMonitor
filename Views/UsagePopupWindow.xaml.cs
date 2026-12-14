@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
@@ -21,7 +20,6 @@ public partial class UsagePopupWindow : Window
     private readonly DispatcherTimer _clockTimer;
     private bool _isLoadingSettingsUi;
     private bool _inSettingsMode;
-    private int _selectedAgyGroupIndex;
     private DateTimeOffset _lastDeactivatedAt = DateTimeOffset.MinValue;
     private DoubleAnimation? _spinAnimation;
     private Rect? _lastAnchorDip;
@@ -85,6 +83,10 @@ public partial class UsagePopupWindow : Window
         SetSettingsMode(openSettings);
         RefreshUi();
 
+        // Cap scroll viewer height dynamically to monitor work area
+        var maxScrollH = Math.Max(320, SystemParameters.WorkArea.Height - 135);
+        OverviewScrollViewer.MaxHeight = maxScrollH;
+
         Opacity = 0;
         Show();
         UpdateLayout();
@@ -110,7 +112,6 @@ public partial class UsagePopupWindow : Window
         if (anchorDip.HasValue && anchorDip.Value.Width > 0)
         {
             var a = anchorDip.Value;
-            // Align popup right edge near widget right edge
             left = a.Right - popupW + 12;
             top = a.Top - popupH - 12;
         }
@@ -120,7 +121,6 @@ public partial class UsagePopupWindow : Window
             top = workArea.Bottom - popupH - 12;
         }
 
-        // Clamp within screen work area
         left = Math.Clamp(left, workArea.Left + 10, Math.Max(workArea.Left + 10, workArea.Right - popupW - 10));
         top = Math.Clamp(top, workArea.Top + 10, Math.Max(workArea.Top + 10, workArea.Bottom - popupH - 10));
 
@@ -131,24 +131,43 @@ public partial class UsagePopupWindow : Window
     public void RefreshUi()
     {
         var now = DateTimeOffset.UtcNow;
-        var settings = _settingsService.Current;
+        var s = _settingsService.Current;
 
-        // Refresh spinner & footer
         UpdateRefreshSpinner(_coordinator.IsRefreshing);
         FooterUpdatedText.Text = _coordinator.IsRefreshing
             ? "最新データを取得中..."
             : PaceCalculator.FormatRelativeUpdated(_coordinator.LastUpdated, now);
 
-        // Claude Card
-        ClaudeCard.Visibility = settings.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
-        RenderClaudeCard(_coordinator.ClaudeUsage, now, settings.ShowBreakdown);
+        ClaudeCard.Visibility = s.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
+        AgyGeminiCard.Visibility = s.ShowAntigravityGemini ? Visibility.Visible : Visibility.Collapsed;
+        AgyClaudeGptCard.Visibility = s.ShowAntigravityClaudeGpt ? Visibility.Visible : Visibility.Collapsed;
+        CodexCard.Visibility = s.ShowCodex ? Visibility.Visible : Visibility.Collapsed;
 
-        // Antigravity Card
-        AntigravityCard.Visibility = settings.ShowAntigravity ? Visibility.Visible : Visibility.Collapsed;
-        RenderAntigravityCard(_coordinator.AntigravityUsage, now);
+        // Clean bottom spacing between visible cards (no trailing gap)
+        var visibleCards = new[] { ClaudeCard, AgyGeminiCard, AgyClaudeGptCard, CodexCard }
+            .Where(c => c.Visibility == Visibility.Visible)
+            .ToArray();
 
-        // Live dot color
-        var anyData = _coordinator.ClaudeUsage.HasData || _coordinator.AntigravityUsage.HasData;
+        for (int i = 0; i < visibleCards.Length; i++)
+        {
+            visibleCards[i].Margin = (i < visibleCards.Length - 1)
+                ? new Thickness(0, 0, 0, 10)
+                : new Thickness(0);
+        }
+
+        EmptyStateCard.Visibility = visibleCards.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (s.ShowClaude) ClaudeCard.Update(_coordinator.ClaudeUsage, now, s.ShowBreakdown);
+        if (s.ShowAntigravityGemini) AgyGeminiCard.Update(_coordinator.AntigravityGeminiUsage, now, showBreakdown: false);
+        if (s.ShowAntigravityClaudeGpt) AgyClaudeGptCard.Update(_coordinator.AntigravityClaudeGptUsage, now, showBreakdown: false);
+        if (s.ShowCodex) CodexCard.Update(_coordinator.CodexUsage, now, showBreakdown: false);
+
+        var anyData =
+            (s.ShowClaude && _coordinator.ClaudeUsage.HasData) ||
+            (s.ShowAntigravityGemini && _coordinator.AntigravityGeminiUsage.HasData) ||
+            (s.ShowAntigravityClaudeGpt && _coordinator.AntigravityClaudeGptUsage.HasData) ||
+            (s.ShowCodex && _coordinator.CodexUsage.HasData);
+
         LiveStatusDot.Fill = _coordinator.IsRefreshing
             ? new SolidColorBrush(Color.FromRgb(96, 165, 250))
             : anyData
@@ -200,264 +219,6 @@ public partial class UsagePopupWindow : Window
         CheckUpdateBtn.Content = state == UpdateState.UpdateAvailable ? "今すぐ更新" : "更新を確認";
     }
 
-    private void RenderClaudeCard(ProviderUsage usage, DateTimeOffset now, bool showBreakdown)
-    {
-        if (!string.IsNullOrWhiteSpace(usage.PlanLabel))
-        {
-            ClaudePlanBadge.Visibility = Visibility.Visible;
-            ClaudePlanText.Text = usage.PlanLabel;
-        }
-        else
-        {
-            ClaudePlanBadge.Visibility = Visibility.Collapsed;
-        }
-
-        if (usage.HasData)
-        {
-            ClaudeDataPanel.Visibility = Visibility.Visible;
-            ClaudeStatusPanel.Visibility = Visibility.Collapsed;
-
-            var overall = PaceCalculator.CalculateOverallLevel(usage, now);
-            ApplyBadgeStyle(ClaudePaceBadge, ClaudePaceBadgeText, PaceCalculator.GetBadgeText(overall), overall);
-
-            RenderWindowRow(usage.FiveHour, now, ClaudeFiveResetText, ClaudeFiveBar, ClaudeFiveUsedText, ClaudeFivePaceText);
-            RenderWindowRow(usage.SevenDay, now, ClaudeSevenResetText, ClaudeSevenBar, ClaudeSevenUsedText, ClaudeSevenPaceText);
-
-            if (showBreakdown && usage.WeeklyBreakdown.Count > 0)
-            {
-                var summary = string.Join("  ·  ", usage.WeeklyBreakdown.Take(4).Select(b => $"{b.DisplayName} {b.PercentOfLimit}%"));
-                ClaudeBreakdownText.Text = $"週間内訳:  {summary}";
-                ClaudeBreakdownContainer.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                ClaudeBreakdownContainer.Visibility = Visibility.Collapsed;
-            }
-
-            if (!string.IsNullOrWhiteSpace(usage.StatusMessage))
-            {
-                ClaudeCacheNoticeText.Text = $"※ {usage.StatusMessage}";
-                ClaudeCacheNoticeText.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                ClaudeCacheNoticeText.Visibility = Visibility.Collapsed;
-            }
-        }
-        else
-        {
-            ClaudeDataPanel.Visibility = Visibility.Collapsed;
-            ClaudeStatusPanel.Visibility = Visibility.Visible;
-
-            var badgeLabel = usage.Availability switch
-            {
-                ProviderAvailability.Loading => "読込中",
-                ProviderAvailability.NotAuthenticated => "未ログイン",
-                ProviderAvailability.RateLimited => "制限中",
-                ProviderAvailability.NotInstalled => "未導入",
-                _ => "エラー"
-            };
-            ApplyNeutralBadge(ClaudePaceBadge, ClaudePaceBadgeText, badgeLabel);
-
-            ClaudeStatusTitle.Text = usage.StatusMessage ?? "データを取得しています...";
-            ClaudeStatusHint.Text = usage.DetailHint ?? string.Empty;
-        }
-    }
-
-    private void RenderAntigravityCard(ProviderUsage usage, DateTimeOffset now)
-    {
-        if (!string.IsNullOrWhiteSpace(usage.PlanLabel))
-        {
-            AgyGroupBadge.Visibility = Visibility.Visible;
-            AgyGroupText.Text = usage.PlanLabel;
-        }
-        else
-        {
-            AgyGroupBadge.Visibility = Visibility.Collapsed;
-        }
-
-        if (usage.HasData)
-        {
-            AgyDataPanel.Visibility = Visibility.Visible;
-            AgyStatusPanel.Visibility = Visibility.Collapsed;
-
-            QuotaWindow? activeFive = usage.FiveHour;
-            QuotaWindow? activeSeven = usage.SevenDay;
-
-            if (usage.ModelGroups.Count > 1)
-            {
-                if (_selectedAgyGroupIndex >= usage.ModelGroups.Count) _selectedAgyGroupIndex = 0;
-                var selectedGroup = usage.ModelGroups[_selectedAgyGroupIndex];
-                activeFive = selectedGroup.FiveHour;
-                activeSeven = selectedGroup.SevenDay;
-                AgyGroupText.Text = selectedGroup.GroupName;
-                AgyGroupBadge.Visibility = Visibility.Visible;
-                BuildAgyGroupTabs(usage);
-                AgyGroupTabsPanel.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                AgyGroupTabsPanel.Visibility = Visibility.Collapsed;
-            }
-
-            var effectiveUsage = new ProviderUsage
-            {
-                Kind = ProviderKind.Antigravity,
-                Availability = ProviderAvailability.Available,
-                FiveHour = activeFive,
-                SevenDay = activeSeven
-            };
-
-            var overall = PaceCalculator.CalculateOverallLevel(effectiveUsage, now);
-            ApplyBadgeStyle(AgyPaceBadge, AgyPaceBadgeText, PaceCalculator.GetBadgeText(overall), overall);
-
-            RenderWindowRow(activeFive, now, AgyFiveResetText, AgyFiveBar, AgyFiveUsedText, AgyFivePaceText);
-            RenderWindowRow(activeSeven, now, AgySevenResetText, AgySevenBar, AgySevenUsedText, AgySevenPaceText);
-        }
-        else
-        {
-            AgyDataPanel.Visibility = Visibility.Collapsed;
-            AgyStatusPanel.Visibility = Visibility.Visible;
-
-            var badgeLabel = usage.Availability switch
-            {
-                ProviderAvailability.Loading => "読込中",
-                ProviderAvailability.NotInstalled => "CLI未導入",
-                ProviderAvailability.NotAuthenticated => "未ログイン",
-                _ => "取得不可"
-            };
-            ApplyNeutralBadge(AgyPaceBadge, AgyPaceBadgeText, badgeLabel);
-
-            AgyStatusTitle.Text = usage.StatusMessage ?? "公式 CLI（agy）が未インストールです";
-            AgyStatusHint.Text = usage.DetailHint ?? string.Empty;
-            AgyInstallActions.Visibility = usage.Availability == ProviderAvailability.NotInstalled
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
-    }
-
-    private void BuildAgyGroupTabs(ProviderUsage usage)
-    {
-        AgyGroupTabsPanel.Children.Clear();
-        for (int i = 0; i < usage.ModelGroups.Count; i++)
-        {
-            var idx = i;
-            var group = usage.ModelGroups[i];
-            var isSelected = idx == _selectedAgyGroupIndex;
-
-            var btn = new System.Windows.Controls.Button
-            {
-                Content = group.GroupName,
-                Margin = new Thickness(0, 0, 6, 0),
-                Padding = new Thickness(9, 4, 9, 4),
-                FontSize = 11,
-                Style = (Style)FindResource(isSelected ? "AccentPillButtonStyle" : "GlassPillButtonStyle")
-            };
-            btn.Click += (_, _) =>
-            {
-                _selectedAgyGroupIndex = idx;
-                RefreshUi();
-            };
-            AgyGroupTabsPanel.Children.Add(btn);
-        }
-    }
-
-    private static void RenderWindowRow(
-        QuotaWindow? window,
-        DateTimeOffset now,
-        System.Windows.Controls.TextBlock resetText,
-        Controls.PaceProgressBar bar,
-        System.Windows.Controls.TextBlock usedText,
-        System.Windows.Controls.TextBlock paceText)
-    {
-        if (window == null)
-        {
-            resetText.Text = "データなし";
-            bar.Percent = 0;
-            bar.PaceFraction = null;
-            bar.PaceLevel = PaceLevel.Unknown;
-            usedText.Text = "--% 使用済み";
-            paceText.Text = string.Empty;
-            return;
-        }
-
-        var metrics = PaceCalculator.Calculate(window, now);
-        resetText.Text = metrics.ResetText;
-        bar.Percent = window.EffectivePercent;
-        bar.PaceFraction = window.ResetsAt.HasValue ? metrics.ElapsedFraction : null;
-        bar.PaceLevel = metrics.Level;
-        usedText.Text = $"{window.DisplayPercent}% 使用済み";
-        paceText.Text = metrics.PaceSummaryText;
-        paceText.Foreground = GetPaceTextBrush(metrics);
-    }
-
-    private static Brush GetPaceTextBrush(PaceMetrics m)
-    {
-        if (m.DeltaPoints <= -2.0)
-            return new SolidColorBrush(Color.FromRgb(74, 222, 128)); // Emerald
-        if (m.DeltaPoints < 5.0)
-            return new SolidColorBrush(Color.FromRgb(125, 211, 252)); // Sky
-        if (m.Level == PaceLevel.Critical)
-            return new SolidColorBrush(Color.FromRgb(251, 113, 133)); // Rose-Red
-        return new SolidColorBrush(Color.FromRgb(251, 191, 36)); // Warm Amber
-    }
-
-    private static void ApplyBadgeStyle(
-        System.Windows.Controls.Border badge,
-        System.Windows.Controls.TextBlock text,
-        string label,
-        PaceLevel level)
-    {
-        text.Text = label;
-        Color bg, border, fg;
-        switch (level)
-        {
-            case PaceLevel.Relaxed:
-                bg = Color.FromArgb(34, 52, 211, 153);
-                border = Color.FromArgb(115, 52, 211, 153);
-                fg = Color.FromRgb(110, 231, 183);
-                break;
-            case PaceLevel.Normal:
-                bg = Color.FromArgb(34, 56, 189, 248);
-                border = Color.FromArgb(115, 56, 189, 248);
-                fg = Color.FromRgb(125, 211, 252);
-                break;
-            case PaceLevel.Elevated:
-                bg = Color.FromArgb(36, 251, 191, 36);
-                border = Color.FromArgb(120, 251, 191, 36);
-                fg = Color.FromRgb(253, 224, 71);
-                break;
-            case PaceLevel.High:
-                bg = Color.FromArgb(40, 249, 115, 22);
-                border = Color.FromArgb(135, 251, 146, 60);
-                fg = Color.FromRgb(253, 186, 116);
-                break;
-            case PaceLevel.Critical:
-                bg = Color.FromArgb(44, 244, 63, 94);
-                border = Color.FromArgb(150, 251, 113, 133);
-                fg = Color.FromRgb(253, 164, 175);
-                break;
-            default:
-                ApplyNeutralBadge(badge, text, label);
-                return;
-        }
-
-        badge.Background = new SolidColorBrush(bg);
-        badge.BorderBrush = new SolidColorBrush(border);
-        text.Foreground = new SolidColorBrush(fg);
-    }
-
-    private static void ApplyNeutralBadge(
-        System.Windows.Controls.Border badge,
-        System.Windows.Controls.TextBlock text,
-        string label)
-    {
-        text.Text = label;
-        badge.Background = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255));
-        badge.BorderBrush = new SolidColorBrush(Color.FromArgb(42, 255, 255, 255));
-        text.Foreground = new SolidColorBrush(Color.FromRgb(180, 188, 204));
-    }
-
     private void UpdateRefreshSpinner(bool spinning)
     {
         RefreshBtn.IsEnabled = !spinning;
@@ -479,7 +240,7 @@ public partial class UsagePopupWindow : Window
     private void SetSettingsMode(bool showSettings)
     {
         _inSettingsMode = showSettings;
-        OverviewPanel.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
+        OverviewScrollViewer.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
         SettingsPanel.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
         HeaderTitleText.Text = showSettings ? "設定" : "AI 使用量モニター";
         HeaderSubtitleText.Text = showSettings ? $"AI Usage Monitor {_updateService.CurrentVersionText}" : "5時間枠 / 7日間枠";
@@ -495,6 +256,11 @@ public partial class UsagePopupWindow : Window
         _isLoadingSettingsUi = true;
         var s = _settingsService.Current;
 
+        ShowClaudeToggle.IsChecked = s.ShowClaude;
+        ShowAgyGeminiToggle.IsChecked = s.ShowAntigravityGemini;
+        ShowAgyClaudeGptToggle.IsChecked = s.ShowAntigravityClaudeGpt;
+        ShowCodexToggle.IsChecked = s.ShowCodex;
+
         Interval2Radio.IsChecked = s.RefreshIntervalMinutes <= 2;
         Interval3Radio.IsChecked = s.RefreshIntervalMinutes == 3;
         Interval5Radio.IsChecked = s.RefreshIntervalMinutes is >= 4 and <= 7;
@@ -504,8 +270,6 @@ public partial class UsagePopupWindow : Window
         OffsetValueText.Text = $"{s.TaskbarOffsetX} px";
 
         ShowWidgetToggle.IsChecked = s.ShowTaskbarWidget;
-        ShowClaudeToggle.IsChecked = s.ShowClaude;
-        ShowAgyToggle.IsChecked = s.ShowAntigravity;
         HideFullscreenToggle.IsChecked = s.HideOnFullscreen;
         StartupToggle.IsChecked = s.LaunchAtStartup;
         AutoUpdateToggle.IsChecked = s.AutoCheckUpdates;
@@ -542,9 +306,11 @@ public partial class UsagePopupWindow : Window
         if (_isLoadingSettingsUi) return;
 
         var s = _settingsService.Current;
-        s.ShowTaskbarWidget = ShowWidgetToggle.IsChecked == true;
         s.ShowClaude = ShowClaudeToggle.IsChecked == true;
-        s.ShowAntigravity = ShowAgyToggle.IsChecked == true;
+        s.ShowAntigravityGemini = ShowAgyGeminiToggle.IsChecked == true;
+        s.ShowAntigravityClaudeGpt = ShowAgyClaudeGptToggle.IsChecked == true;
+        s.ShowCodex = ShowCodexToggle.IsChecked == true;
+        s.ShowTaskbarWidget = ShowWidgetToggle.IsChecked == true;
         s.HideOnFullscreen = HideFullscreenToggle.IsChecked == true;
         s.LaunchAtStartup = StartupToggle.IsChecked == true;
         s.AutoCheckUpdates = AutoUpdateToggle.IsChecked == true;
@@ -593,37 +359,6 @@ public partial class UsagePopupWindow : Window
     private void ExitAppBtn_Click(object sender, RoutedEventArgs e)
     {
         ExitRequested?.Invoke();
-    }
-
-    private async void CopyAgyInstallBtn_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            System.Windows.Clipboard.SetText(AntigravityUsageService.InstallCommand);
-            CopyAgyInstallBtn.Content = "コピーしました ✓";
-            await System.Threading.Tasks.Task.Delay(2000);
-            CopyAgyInstallBtn.Content = "導入コマンドをコピー";
-        }
-        catch
-        {
-            // Ignore clipboard lock error
-        }
-    }
-
-    private void OpenAgyDocsBtn_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = AntigravityUsageService.DocsUrl,
-                UseShellExecute = true
-            });
-        }
-        catch
-        {
-            // Ignore shell launch error
-        }
     }
 
     private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)

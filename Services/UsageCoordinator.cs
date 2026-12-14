@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -11,10 +12,11 @@ public sealed class UsageCoordinator : IDisposable
     private readonly SettingsService _settingsService;
     private readonly ClaudeUsageService _claudeService;
     private readonly AntigravityUsageService _antigravityService;
+    private readonly CodexUsageService _codexService;
     private readonly DispatcherTimer _pollTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
-    private CancellationTokenSource _cts = new();
+    private readonly CancellationTokenSource _cts = new();
 
     public ProviderUsage ClaudeUsage { get; private set; } = new()
     {
@@ -23,10 +25,26 @@ public sealed class UsageCoordinator : IDisposable
         Availability = ProviderAvailability.Loading
     };
 
-    public ProviderUsage AntigravityUsage { get; private set; } = new()
+    public ProviderUsage AntigravityGeminiUsage { get; private set; } = new()
     {
-        Kind = ProviderKind.Antigravity,
+        Kind = ProviderKind.AntigravityGemini,
         DisplayName = "Antigravity",
+        PlanLabel = "Gemini 群",
+        Availability = ProviderAvailability.Loading
+    };
+
+    public ProviderUsage AntigravityClaudeGptUsage { get; private set; } = new()
+    {
+        Kind = ProviderKind.AntigravityClaudeGpt,
+        DisplayName = "Antigravity",
+        PlanLabel = "Claude / GPT 群",
+        Availability = ProviderAvailability.Loading
+    };
+
+    public ProviderUsage CodexUsage { get; private set; } = new()
+    {
+        Kind = ProviderKind.Codex,
+        DisplayName = "Codex",
         Availability = ProviderAvailability.Loading
     };
 
@@ -40,6 +58,7 @@ public sealed class UsageCoordinator : IDisposable
         _settingsService = settingsService;
         _claudeService = new ClaudeUsageService();
         _antigravityService = new AntigravityUsageService();
+        _codexService = new CodexUsageService();
 
         _pollTimer = new DispatcherTimer
         {
@@ -60,6 +79,18 @@ public sealed class UsageCoordinator : IDisposable
     {
         _pollTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, settings.RefreshIntervalMinutes));
         StateChanged?.Invoke();
+
+        // If a newly enabled provider has never been fetched yet, fetch right away
+        var needsFetch =
+            (settings.ShowClaude && ClaudeUsage.Availability == ProviderAvailability.Loading) ||
+            ((settings.ShowAntigravityGemini || settings.ShowAntigravityClaudeGpt) &&
+             AntigravityGeminiUsage.Availability == ProviderAvailability.Loading) ||
+            (settings.ShowCodex && CodexUsage.Availability == ProviderAvailability.Loading);
+
+        if (needsFetch)
+        {
+            _ = RefreshAsync(force: false);
+        }
     }
 
     public async Task RefreshAsync(bool force)
@@ -73,24 +104,47 @@ public sealed class UsageCoordinator : IDisposable
             StateChanged?.Invoke();
 
             var ct = _cts.Token;
+            var s = _settingsService.Current;
+            var tasks = new List<Task>();
 
-            var claudeTask = Task.Run(async () =>
+            if (s.ShowClaude)
             {
-                var res = await _claudeService.FetchAsync(force, ct);
-                ClaudeUsage = res;
-                LastUpdated = DateTimeOffset.UtcNow;
-                StateChanged?.Invoke();
-            }, ct);
+                tasks.Add(Task.Run(async () =>
+                {
+                    var res = await _claudeService.FetchAsync(force, ct);
+                    ClaudeUsage = res;
+                    LastUpdated = DateTimeOffset.UtcNow;
+                    StateChanged?.Invoke();
+                }, ct));
+            }
 
-            var agyTask = Task.Run(async () =>
+            if (s.ShowAntigravityGemini || s.ShowAntigravityClaudeGpt)
             {
-                var res = await _antigravityService.FetchAsync(ct);
-                AntigravityUsage = res;
-                LastUpdated = DateTimeOffset.UtcNow;
-                StateChanged?.Invoke();
-            }, ct);
+                tasks.Add(Task.Run(async () =>
+                {
+                    var split = await _antigravityService.FetchAllGroupsAsync(ct);
+                    AntigravityGeminiUsage = split.GeminiUsage;
+                    AntigravityClaudeGptUsage = split.ClaudeGptUsage;
+                    LastUpdated = DateTimeOffset.UtcNow;
+                    StateChanged?.Invoke();
+                }, ct));
+            }
 
-            await Task.WhenAll(claudeTask, agyTask);
+            if (s.ShowCodex)
+            {
+                tasks.Add(Task.Run(async () =>
+                {
+                    var res = await _codexService.FetchAsync(force, ct);
+                    CodexUsage = res;
+                    LastUpdated = DateTimeOffset.UtcNow;
+                    StateChanged?.Invoke();
+                }, ct));
+            }
+
+            if (tasks.Count > 0)
+            {
+                await Task.WhenAll(tasks);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -115,6 +169,7 @@ public sealed class UsageCoordinator : IDisposable
         _cts.Cancel();
         _cts.Dispose();
         _claudeService.Dispose();
+        _codexService.Dispose();
         _refreshLock.Dispose();
     }
 }

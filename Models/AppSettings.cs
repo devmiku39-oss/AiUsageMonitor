@@ -5,7 +5,9 @@ public sealed class AppSettings
     public int RefreshIntervalMinutes { get; set; } = 3;
     public int TaskbarOffsetX { get; set; } = -36;
     public bool ShowClaude { get; set; } = true;
-    public bool ShowAntigravity { get; set; } = true;
+    public bool ShowAntigravityGemini { get; set; } = true;
+    public bool ShowAntigravityClaudeGpt { get; set; } = true;
+    public bool ShowCodex { get; set; } = true;
     public bool ShowTaskbarWidget { get; set; } = true;
     public bool HideOnFullscreen { get; set; } = true;
     public bool LaunchAtStartup { get; set; } = false;

@@ -109,13 +109,33 @@ public partial class App : System.Windows.Application
 
     private void UpdateTrayTooltip()
     {
-        if (_trayIconService == null || _coordinator == null) return;
+        if (_trayIconService == null || _coordinator == null || _settingsService == null) return;
 
-        var c = _coordinator.ClaudeUsage;
-        var a = _coordinator.AntigravityUsage;
-        var cText = c.HasData ? $"Claude {c.FiveHour?.DisplayPercent ?? 0}%/{c.SevenDay?.DisplayPercent ?? 0}%" : "Claude --";
-        var aText = a.HasData ? $"AGY {a.FiveHour?.DisplayPercent ?? 0}%/{a.SevenDay?.DisplayPercent ?? 0}%" : "AGY --";
-        _trayIconService.UpdateTooltip($"{cText} | {aText}");
+        var s = _settingsService.Current;
+        var parts = new System.Collections.Generic.List<string>();
+
+        if (s.ShowClaude)
+        {
+            var c = _coordinator.ClaudeUsage;
+            parts.Add(c.HasData ? $"CL {c.FiveHour?.DisplayPercent ?? 0}/{c.SevenDay?.DisplayPercent ?? 0}%" : "CL --");
+        }
+        if (s.ShowAntigravityGemini)
+        {
+            var g = _coordinator.AntigravityGeminiUsage;
+            parts.Add(g.HasData ? $"GM {g.FiveHour?.DisplayPercent ?? 0}/{g.SevenDay?.DisplayPercent ?? 0}%" : "GM --");
+        }
+        if (s.ShowAntigravityClaudeGpt)
+        {
+            var cg = _coordinator.AntigravityClaudeGptUsage;
+            parts.Add(cg.HasData ? $"AG {cg.FiveHour?.DisplayPercent ?? 0}/{cg.SevenDay?.DisplayPercent ?? 0}%" : "AG --");
+        }
+        if (s.ShowCodex)
+        {
+            var cx = _coordinator.CodexUsage;
+            parts.Add(cx.HasData ? $"CX {cx.FiveHour?.DisplayPercent ?? 0}/{cx.SevenDay?.DisplayPercent ?? 0}%" : "CX --");
+        }
+
+        _trayIconService.UpdateTooltip(parts.Count > 0 ? string.Join(" | ", parts) : "AI 使用量モニター");
     }
 
     private void ShutdownApp()
