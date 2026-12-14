@@ -1,0 +1,112 @@
+<div align="center">
+
+# AI 使用量モニター (AI Usage Monitor)
+
+**Claude Code**・**Google Antigravity（Gemini 群 / Claude・GPT 群）**・**OpenAI Codex** の  
+5時間枠・7日間（週次）枠の使用制限量を **Windows 11 タスクバーに常時表示** する軽量ネイティブアプリです。
+
+[English](README.md) | **日本語**
+
+[![Release](https://img.shields.io/github/v/release/kitsunejai/AiUsageMonitor?style=flat-square&color=3B82F6)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest)
+[![Runtime](https://img.shields.io/badge/.NET-8.0%20WPF-512BD4?style=flat-square)](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0)
+[![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
+
+<br />
+
+<img src="docs/images/taskbar-widget.png" alt="Windows 11 タスクバー2重リングウィジェット" width="440" />
+
+*システムトレイ横に常時表示される2重リング＋`%` ウィジェット*
+
+</div>
+
+---
+
+## スクリーンショット
+
+<div align="center">
+<table>
+  <tr>
+    <th align="center">使用量ポップアップ（詳細表示）</th>
+    <th align="center">設定パネル（表示切替・言語・自動更新）</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/images/popup-ja.png" alt="使用量ポップアップ（日本語）" width="330" />
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/images/settings-ja.png" alt="設定画面（日本語）" width="330" />
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## リングとプログレスバーの見方
+
+- **外周リング ／ 上段の `%`** — **5時間枠**（Codex Free プランなどでは30日間枠などプライマリ枠を表示）
+- **内周リング ／ 下段の `%`** — **7日間（週次）枠**
+- **白い目盛り（縦線）** — **現在までの経過時間（ペース基準線）**
+  - バーが白い目盛りより **左側** → ペースに余裕あり（`余裕 +XXpt`）
+  - バーが白い目盛りより **右側** → 消費ペースが速い状態（`超過 +XXpt・あと ○時間○分 で上限予測`）
+
+---
+
+## 対応プロバイダー
+
+設定画面のトグルから、4項目をそれぞれ独立して **ON / OFF** できます（OFF にした項目はタスクバー・ポップアップの両方から非表示になり、バックグラウンド取得もスキップされます）。
+
+| プロバイダー | アイコン色 | データ取得元（ローカル完結） |
+| :--- | :--- | :--- |
+| **Claude Code** | テラコッタ（星型） | ローカルの Claude CLI 認証情報（`~/.claude/.credentials.json`） |
+| **Antigravity（Gemini 群）** | レインボー・ブルー | 公式 Antigravity CLI（`agy usage --json`、`%LOCALAPPDATA%\agy\bin\agy.exe` や `PATH` を自動検出） |
+| **Antigravity（Claude / GPT 群）** | バイオレット・ローズ | `agy usage --json` の1回の取得結果を分離して独立表示 |
+| **Codex (OpenAI)** | エメラルドグリーン | ローカルの Codex CLI 認証情報（`~/.codex/auth.json` または `%CODEX_HOME%\auth.json`） |
+
+---
+
+## 主な特徴
+
+- **軽量ネイティブ Windows アプリ** — C# / WPF（.NET 8）製。Electron 不使用で省メモリかつ高DPI環境でもくっきり描画。
+- **Windows 11 Fluent ダークガラス UI** — ネイティブ Acrylic 透過・角丸フレームを採用。ペース判定バッジ（`余裕あり` / `ペース良好` / `やや高め` / `ハイペース` / `上限間近`）や週間内訳をひと目で確認できます。
+- **日本語・英語 バイリンガル対応** — 設定画面から **自動（OS言語連動） / 日本語 / English** を再起動なしで即時切替可能。
+- **スマートなタスクバー連携** — フルスクリーンアプリ・動画再生時は自動非表示。スライダーによる水平位置のリアルタイム微調整や、システムトレイメニューにも対応。
+- **GitHub Releases 自動更新機能** — 起動時および6時間ごとに最新版をトークン不要で自動チェック。新バージョン公開時はポップアップ上部のバナーからワンクリックでダウンロード・検証・自動再起動します。
+- **プライバシー重視** — 第三者の中継サーバーは一切使用せず、お使いのPC内の認証情報・CLIのみをローカル参照します。
+
+---
+
+## インストール・使い方
+
+1. [最新リリース (Releases)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest) から **`AiUsageMonitor.exe`**（単一実行ファイル）をダウンロードします。
+   - 未導入の場合は [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0) が必要です。
+2. 任意のフォルダに配置して `AiUsageMonitor.exe` を起動します。
+3. タスクバーのリングをクリックしてポップアップを開き、右下の **歯車アイコン（設定）** からお好みに調整します：
+   - 表示言語（`自動` / `日本語` / `English`）
+   - 表示するプロバイダー（4項目を個別 ON/OFF）
+   - 自動更新の間隔（`2分` / `3分` / `5分` / `10分`）
+   - タスクバー水平位置の微調整スライダー
+   - フルスクリーン時自動非表示・Windows 起動時の自動起動・自動アップデート確認
+
+---
+
+## ソースからのビルド
+
+Windows 上で [.NET 8 SDK](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0) が必要です。
+
+```powershell
+git clone https://github.com/kitsunejai/AiUsageMonitor.git
+cd AiUsageMonitor
+
+dotnet publish AiUsageMonitor.csproj -c Release -r win-x64 --self-contained false `
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+```
+
+`publish\AiUsageMonitor.exe` に単一実行ファイルが生成されます。
+
+---
+
+## ライセンス
+
+[MIT License](LICENSE)
