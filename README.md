@@ -9,7 +9,7 @@ for **Claude Code**, **Google Antigravity (Gemini & Claude/GPT)**, and **OpenAI 
 
 [![Release](https://img.shields.io/github/v/release/kitsunejai/AiUsageMonitor?style=flat-square&color=3B82F6)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest)
-[![Runtime](https://img.shields.io/badge/.NET-8.0%20WPF-512BD4?style=flat-square)](https://dotnet.microsoft.com/download/dotnet/8.0)
+[![Runtime](https://img.shields.io/badge/.NET-10%20LTS%20WPF-512BD4?style=flat-square)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
 <br />
@@ -68,7 +68,7 @@ Each provider can be independently toggled **ON / OFF** in Settings (hiding it f
 
 ## Key Features
 
-- **Lightweight Native Windows App** — Built with C# / WPF (.NET 8) for crisp high-DPI vector rendering and low memory footprint (no Electron).
+- **Lightweight Native Windows App** — Built with C# / WPF (.NET 10 LTS) for crisp high-DPI vector rendering and low memory footprint (no Electron).
 - **Windows 11 Fluent Dark Glass UI** — Native DWM Acrylic translucency, rounded corners, specular card borders, and dynamic color-coded pace badges (`Relaxed`, `On pace`, `Elevated`, `High pace`, `Near limit`).
 - **Bilingual UI (English / Japanese)** — Switch instantly between **Auto** (matches Windows language), **Japanese**, and **English** with no restart required.
 - **Smart Taskbar Docking** — Automatically hides during fullscreen games/videos, supports horizontal offset fine-tuning via slider, and includes a system tray icon menu.
@@ -133,7 +133,7 @@ codex login
 
 1. Install and sign in to the CLIs you want to monitor (see [Prerequisites](#prerequisites-cli-installation--sign-in) above).
 2. Download **`AiUsageMonitor.exe`** (single-file executable) from the [Latest Release](https://github.com/kitsunejai/AiUsageMonitor/releases/latest).
-   - Requires [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0) if not already installed on your PC.
+   - Requires [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) if not already installed on your PC.
 3. Place `AiUsageMonitor.exe` in any folder and launch it.
 4. Click the rings on your taskbar to open the detail popup, then click the **gear icon** to customize:
    - Display language (**Auto / 日本語 / English**)
@@ -146,7 +146,7 @@ codex login
 
 ## Build from Source
 
-Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows.
+Requires [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows.
 
 ```powershell
 git clone https://github.com/kitsunejai/AiUsageMonitor.git

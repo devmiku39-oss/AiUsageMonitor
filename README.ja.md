@@ -9,7 +9,7 @@
 
 [![Release](https://img.shields.io/github/v/release/kitsunejai/AiUsageMonitor?style=flat-square&color=3B82F6)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest)
-[![Runtime](https://img.shields.io/badge/.NET-8.0%20WPF-512BD4?style=flat-square)](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0)
+[![Runtime](https://img.shields.io/badge/.NET-10%20LTS%20WPF-512BD4?style=flat-square)](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
 <br />
@@ -68,7 +68,7 @@
 
 ## 主な特徴
 
-- **軽量ネイティブ Windows アプリ** — C# / WPF（.NET 8）製。Electron 不使用で省メモリかつ高DPI環境でもくっきり描画。
+- **軽量ネイティブ Windows アプリ** — C# / WPF（.NET 10 LTS）製。Electron 不使用で省メモリかつ高DPI環境でもくっきり描画。
 - **Windows 11 Fluent ダークガラス UI** — ネイティブ Acrylic 透過・角丸フレームを採用。ペース判定バッジ（`余裕あり` / `ペース良好` / `やや高め` / `ハイペース` / `上限間近`）や週間内訳をひと目で確認できます。
 - **日本語・英語 バイリンガル対応** — 設定画面から **自動（OS言語連動） / 日本語 / English** を再起動なしで即時切替可能。
 - **スマートなタスクバー連携** — フルスクリーンアプリ・動画再生時は自動非表示。スライダーによる水平位置のリアルタイム微調整や、システムトレイメニューにも対応。
@@ -133,7 +133,7 @@ codex login
 
 1. 監視したいサービスの CLI を導入・ログインします（上記の [事前準備](#事前準備各-cli-の導入とログイン) を参照）。
 2. [最新リリース (Releases)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest) から **`AiUsageMonitor.exe`**（単一実行ファイル）をダウンロードします。
-   - 未導入の場合は [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0) が必要です。
+   - 未導入の場合は [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0) が必要です。
 3. 任意のフォルダに配置して `AiUsageMonitor.exe` を起動します。
 4. タスクバーのリングをクリックしてポップアップを開き、右下の **歯車アイコン（設定）** からお好みに調整します：
    - 表示言語（`自動` / `日本語` / `English`）
@@ -146,7 +146,7 @@ codex login
 
 ## ソースからのビルド
 
-Windows 上で [.NET 8 SDK](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0) が必要です。
+Windows 上で [.NET 10 SDK](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0) が必要です。
 
 ```powershell
 git clone https://github.com/kitsunejai/AiUsageMonitor.git
