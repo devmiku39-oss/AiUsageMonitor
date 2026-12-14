@@ -182,13 +182,26 @@
                                            FontWeight="SemiBold"
                                            Foreground="#D4DCEB"
                                            Margin="0,0,0,6" />
-                                <UniformGrid Columns="3" Margin="0,0,0,11">
+                                <UniformGrid Columns="3" Margin="0,0,0,10">
                                     <RadioButton x:Name="LangAutoRadio" Content="自動" GroupName="AppLang" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="LanguageRadio_Checked" />
                                     <RadioButton x:Name="LangJaRadio" Content="日本語" GroupName="AppLang" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="LanguageRadio_Checked" />
                                     <RadioButton x:Name="LangEnRadio" Content="English" GroupName="AppLang" Style="{StaticResource IntervalChipStyle}" Checked="LanguageRadio_Checked" />
                                 </UniformGrid>
 
-                                <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,10" />
+                                <!-- Usage Display Mode Selector (Used % vs Remaining %) -->
+                                <TextBlock x:Name="SettingsDisplayModeSectionText"
+                                           Text="割合の表示モード"
+                                           FontFamily="{StaticResource AppFont}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#D4DCEB"
+                                           Margin="0,0,0,6" />
+                                <UniformGrid Columns="2" Margin="0,0,0,8">
+                                    <RadioButton x:Name="ModeUsedRadio" Content="使用済み (%)" GroupName="UsageMode" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="DisplayModeRadio_Checked" />
+                                    <RadioButton x:Name="ModeRemainingRadio" Content="残り (%)" GroupName="UsageMode" Style="{StaticResource IntervalChipStyle}" Checked="DisplayModeRadio_Checked" />
+                                </UniformGrid>
+
+                                <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,8" />
 
                                 <TextBlock x:Name="SettingsProvidersSectionText"
                                            Text="表示するプロバイダー"
@@ -220,20 +233,79 @@
 
                                 <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,10" />
 
-                                <!-- Refresh Interval -->
-                                <TextBlock x:Name="SettingsIntervalSectionText"
-                                           Text="自動更新の間隔"
-                                           FontFamily="{StaticResource AppFont}"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="#D4DCEB"
-                                           Margin="0,0,0,6" />
-                                <UniformGrid Columns="4" Margin="0,0,0,11">
-                                    <RadioButton x:Name="Interval2Radio" Content="2分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
-                                    <RadioButton x:Name="Interval3Radio" Content="3分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
-                                    <RadioButton x:Name="Interval5Radio" Content="5分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
-                                    <RadioButton x:Name="Interval10Radio" Content="10分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Checked="IntervalRadio_Checked" />
+                                <!-- Refresh Interval (Seconds + Presets) -->
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock x:Name="SettingsIntervalSectionText"
+                                               Text="自動更新の間隔"
+                                               FontFamily="{StaticResource AppFont}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="#D4DCEB"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock x:Name="CurrentIntervalSummaryText"
+                                               Text="180秒"
+                                               FontFamily="{StaticResource AppFont}"
+                                               FontSize="11"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+
+                                <UniformGrid Columns="5" Margin="0,0,0,7">
+                                    <RadioButton x:Name="Interval30sRadio" Content="30秒" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,5,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval60sRadio" Content="60秒" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,5,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval3mRadio" Content="3分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,5,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval5mRadio" Content="5分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,5,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval10mRadio" Content="10分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Checked="IntervalRadio_Checked" />
                                 </UniformGrid>
+
+                                <!-- Custom Seconds Input -->
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="CustomSecondsLabelText"
+                                               Text="秒単位で指定 (10〜3600)"
+                                               FontFamily="{StaticResource AppFont}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBox x:Name="CustomSecondsBox"
+                                             Grid.Column="1"
+                                             Width="64"
+                                             Height="28"
+                                             MaxLength="4"
+                                             Text="180"
+                                             Style="{StaticResource GlassTextBoxStyle}"
+                                             Margin="6,0,5,0"
+                                             PreviewTextInput="CustomSecondsBox_PreviewTextInput"
+                                             KeyDown="CustomSecondsBox_KeyDown" />
+                                    <TextBlock x:Name="CustomSecondsUnitText"
+                                               Grid.Column="2"
+                                               Text="秒"
+                                               FontFamily="{StaticResource AppFont}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,7,0" />
+                                    <Button x:Name="ApplyCustomSecondsBtn"
+                                            Grid.Column="3"
+                                            Content="適用"
+                                            Style="{StaticResource GlassPillButtonStyle}"
+                                            Padding="10,4"
+                                            Click="ApplyCustomSecondsBtn_Click" />
+                                </Grid>
+
+                                <TextBlock x:Name="ShortIntervalHintText"
+                                           Text="※ 短すぎる間隔は API 側のレート制限にかかる場合があります"
+                                           FontFamily="{StaticResource AppFont}"
+                                           FontSize="10"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,7" />
 
                                 <!-- Taskbar Offset Slider -->
                                 <Grid Margin="0,0,0,3">

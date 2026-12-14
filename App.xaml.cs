@@ -68,13 +68,29 @@ public partial class App : System.Windows.Application
             UpdateTrayTooltip();
         });
 
-        // Support optional --lang=en / --lang=ja override for preview/testing
+        // Support optional launch flags for preview/testing (--lang en/ja, --mode used/remaining, --show-popup, --show-settings)
+        bool showPopupOnLaunch = false;
+        bool openSettingsOnLaunch = false;
         for (int i = 0; i < e.Args.Length; i++)
         {
             if (e.Args[i].Equals("--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
             {
                 Loc.LanguageSetting = e.Args[i + 1];
                 _trayIconService.ApplyLocalization();
+            }
+            else if (e.Args[i].Equals("--mode", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
+            {
+                var m = e.Args[i + 1].ToLowerInvariant();
+                if (m is "used" or "remaining") _settingsService.Current.UsageDisplayMode = m;
+            }
+            else if (e.Args[i].Equals("--show-popup", StringComparison.OrdinalIgnoreCase))
+            {
+                showPopupOnLaunch = true;
+            }
+            else if (e.Args[i].Equals("--show-settings", StringComparison.OrdinalIgnoreCase))
+            {
+                showPopupOnLaunch = true;
+                openSettingsOnLaunch = true;
             }
         }
 
@@ -86,15 +102,10 @@ public partial class App : System.Windows.Application
         _coordinator.Start();
         _updateService.Start();
 
-        // Support optional --show-popup launch flag for quick testing / verification
-        foreach (var arg in e.Args)
+        if (showPopupOnLaunch)
         {
-            if (string.Equals(arg, "--show-popup", StringComparison.OrdinalIgnoreCase))
-            {
-                Dispatcher.BeginInvoke(new Action(() => ShowPopup(openSettings: false)),
-                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-                break;
-            }
+            Dispatcher.BeginInvoke(new Action(() => ShowPopup(openSettings: openSettingsOnLaunch)),
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
     }
 
@@ -127,27 +138,30 @@ public partial class App : System.Windows.Application
         if (_trayIconService == null || _coordinator == null || _settingsService == null) return;
 
         var s = _settingsService.Current;
+        var rem = s.ShowRemaining;
         var parts = new System.Collections.Generic.List<string>();
+
+        int Fmt(int used) => rem ? Math.Clamp(100 - used, 0, 100) : used;
 
         if (s.ShowClaude)
         {
             var c = _coordinator.ClaudeUsage;
-            parts.Add(c.HasData ? $"CL {c.FiveHour?.DisplayPercent ?? 0}/{c.SevenDay?.DisplayPercent ?? 0}%" : "CL --");
+            parts.Add(c.HasData ? $"CL {Fmt(c.FiveHour?.DisplayPercent ?? 0)}/{Fmt(c.SevenDay?.DisplayPercent ?? 0)}%" : "CL --");
         }
         if (s.ShowAntigravityGemini)
         {
             var g = _coordinator.AntigravityGeminiUsage;
-            parts.Add(g.HasData ? $"GM {g.FiveHour?.DisplayPercent ?? 0}/{g.SevenDay?.DisplayPercent ?? 0}%" : "GM --");
+            parts.Add(g.HasData ? $"GM {Fmt(g.FiveHour?.DisplayPercent ?? 0)}/{Fmt(g.SevenDay?.DisplayPercent ?? 0)}%" : "GM --");
         }
         if (s.ShowAntigravityClaudeGpt)
         {
             var cg = _coordinator.AntigravityClaudeGptUsage;
-            parts.Add(cg.HasData ? $"AG {cg.FiveHour?.DisplayPercent ?? 0}/{cg.SevenDay?.DisplayPercent ?? 0}%" : "AG --");
+            parts.Add(cg.HasData ? $"AG {Fmt(cg.FiveHour?.DisplayPercent ?? 0)}/{Fmt(cg.SevenDay?.DisplayPercent ?? 0)}%" : "AG --");
         }
         if (s.ShowCodex)
         {
             var cx = _coordinator.CodexUsage;
-            parts.Add(cx.HasData ? $"CX {cx.FiveHour?.DisplayPercent ?? 0}/{cx.SevenDay?.DisplayPercent ?? 0}%" : "CX --");
+            parts.Add(cx.HasData ? $"CX {Fmt(cx.FiveHour?.DisplayPercent ?? 0)}/{Fmt(cx.SevenDay?.DisplayPercent ?? 0)}%" : "CX --");
         }
 
         _trayIconService.UpdateTooltip(parts.Count > 0 ? string.Join(" | ", parts) : Loc.AppTitle);

@@ -26,6 +26,16 @@ public sealed class PaceProgressBar : FrameworkElement
         DependencyProperty.Register(nameof(PaceLevel), typeof(PaceLevel), typeof(PaceProgressBar),
             new FrameworkPropertyMetadata(PaceLevel.Normal, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty ShowRemainingProperty =
+        DependencyProperty.Register(nameof(ShowRemaining), typeof(bool), typeof(PaceProgressBar),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public bool ShowRemaining
+    {
+        get => (bool)GetValue(ShowRemainingProperty);
+        set => SetValue(ShowRemainingProperty, value);
+    }
+
     public double Percent
     {
         get => (double)GetValue(PercentProperty);
@@ -69,20 +79,22 @@ public sealed class PaceProgressBar : FrameworkElement
         // Track
         dc.DrawRoundedRectangle(TrackBrush, null, new Rect(0, barTop, width, barHeight), radius, radius);
 
-        // Fill
-        var pct = Math.Clamp(Percent, 0.0, 100.0);
-        if (pct > 0.1)
+        // Fill (color reflects actual used severity; width reflects Used or Remaining mode)
+        var usedPct = Math.Clamp(Percent, 0.0, 100.0);
+        var drawPct = ShowRemaining ? Math.Clamp(100.0 - usedPct, 0.0, 100.0) : usedPct;
+        if (drawPct > 0.1)
         {
-            var fillWidth = Math.Max(barHeight, width * (pct / 100.0));
+            var fillWidth = Math.Max(barHeight, width * (drawPct / 100.0));
             fillWidth = Math.Min(width, fillWidth);
-            var fillBrush = BuildFillBrush(ProviderKind, pct, PaceLevel);
+            var fillBrush = BuildFillBrush(ProviderKind, usedPct, PaceLevel);
             dc.DrawRoundedRectangle(fillBrush, null, new Rect(0, barTop, fillWidth, barHeight), radius, radius);
         }
 
-        // White vertical pace tick
+        // White vertical pace tick (elapsed fraction in Used mode, remaining time fraction in Remaining mode)
         if (PaceFraction.HasValue && PaceFraction.Value > 0.005 && PaceFraction.Value < 0.995)
         {
-            var tickX = Math.Clamp(width * PaceFraction.Value, 2.0, width - 2.0);
+            var tickFrac = ShowRemaining ? 1.0 - PaceFraction.Value : PaceFraction.Value;
+            var tickX = Math.Clamp(width * tickFrac, 2.0, width - 2.0);
             var tickW = 2.2;
             var tickH = Math.Min(height, barHeight + 6.5);
             var tickTop = (height - tickH) / 2.0;

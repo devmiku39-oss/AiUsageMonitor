@@ -21,7 +21,7 @@ public partial class ProviderCardControl : UserControl
         InitializeComponent();
     }
 
-    public void Update(ProviderUsage usage, DateTimeOffset now, bool showBreakdown)
+    public void Update(ProviderUsage usage, DateTimeOffset now, bool showBreakdown, bool showRemaining)
     {
         TitleText.Text = usage.DisplayName;
 
@@ -33,6 +33,8 @@ public partial class ProviderCardControl : UserControl
 
         FiveBar.ProviderKind = usage.Kind;
         SevenBar.ProviderKind = usage.Kind;
+        FiveBar.ShowRemaining = showRemaining;
+        SevenBar.ShowRemaining = showRemaining;
 
         var planDisplay = Loc.GetProviderPlanDisplay(usage.Kind, usage.PlanLabel);
         if (!string.IsNullOrWhiteSpace(planDisplay))
@@ -57,8 +59,8 @@ public partial class ProviderCardControl : UserControl
             var overall = PaceCalculator.CalculateOverallLevel(usage, now);
             ApplyBadgeStyle(PaceCalculator.GetBadgeText(overall), overall);
 
-            RenderWindowRow(usage.FiveHour, isPrimary: true, now, FiveLabelText, FiveResetText, FiveBar, FiveUsedText, FivePaceText);
-            RenderWindowRow(usage.SevenDay, isPrimary: false, now, SevenLabelText, SevenResetText, SevenBar, SevenUsedText, SevenPaceText);
+            RenderWindowRow(usage.FiveHour, isPrimary: true, showRemaining, now, FiveLabelText, FiveResetText, FiveBar, FiveUsedText, FivePaceText);
+            RenderWindowRow(usage.SevenDay, isPrimary: false, showRemaining, now, SevenLabelText, SevenResetText, SevenBar, SevenUsedText, SevenPaceText);
 
             if (showBreakdown && usage.WeeklyBreakdown.Count > 0)
             {
@@ -138,6 +140,7 @@ public partial class ProviderCardControl : UserControl
     private static void RenderWindowRow(
         QuotaWindow? window,
         bool isPrimary,
+        bool showRemaining,
         DateTimeOffset now,
         TextBlock labelText,
         TextBlock resetText,
@@ -155,7 +158,9 @@ public partial class ProviderCardControl : UserControl
             bar.Percent = 0;
             bar.PaceFraction = null;
             bar.PaceLevel = PaceLevel.Unknown;
-            usedText.Text = Loc.T("--% 使用済み", "--% used");
+            usedText.Text = showRemaining
+                ? Loc.T("残り --%", "--% left")
+                : Loc.T("--% 使用済み", "--% used");
             paceText.Text = string.Empty;
             return;
         }
@@ -165,7 +170,17 @@ public partial class ProviderCardControl : UserControl
         bar.Percent = window.EffectivePercent;
         bar.PaceFraction = window.ResetsAt.HasValue ? metrics.ElapsedFraction : null;
         bar.PaceLevel = metrics.Level;
-        usedText.Text = Loc.IsJapanese ? $"{window.DisplayPercent}% 使用済み" : $"{window.DisplayPercent}% used";
+
+        if (showRemaining)
+        {
+            var remPct = Math.Clamp(100 - window.DisplayPercent, 0, 100);
+            usedText.Text = Loc.IsJapanese ? $"残り {remPct}%" : $"{remPct}% left";
+        }
+        else
+        {
+            usedText.Text = Loc.IsJapanese ? $"{window.DisplayPercent}% 使用済み" : $"{window.DisplayPercent}% used";
+        }
+
         paceText.Text = metrics.PaceSummaryText;
         paceText.Foreground = GetPaceTextBrush(metrics);
     }

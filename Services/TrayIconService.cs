@@ -82,6 +82,20 @@ public sealed class TrayIconService : IDisposable
 
     private static Icon CreateAppIcon()
     {
+        try
+        {
+            var asm = System.Reflection.Assembly.GetExecutingAssembly();
+            using var stream = asm.GetManifestResourceStream("AiUsageMonitor.Assets.AppIcon.ico");
+            if (stream != null)
+            {
+                return new Icon(stream, new Size(32, 32));
+            }
+        }
+        catch
+        {
+            // Fallback to procedural icon if resource load fails
+        }
+
         using var bmp = new Bitmap(32, 32);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;

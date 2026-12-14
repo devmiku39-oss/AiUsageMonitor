@@ -63,7 +63,7 @@ public partial class UsagePopupWindow : Window
 
         _clockTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(30)
+            Interval = TimeSpan.FromSeconds(5)
         };
         _clockTimer.Tick += (_, _) =>
         {
@@ -158,10 +158,11 @@ public partial class UsagePopupWindow : Window
 
         EmptyStateCard.Visibility = visibleCards.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        if (s.ShowClaude) ClaudeCard.Update(_coordinator.ClaudeUsage, now, s.ShowBreakdown);
-        if (s.ShowAntigravityGemini) AgyGeminiCard.Update(_coordinator.AntigravityGeminiUsage, now, showBreakdown: false);
-        if (s.ShowAntigravityClaudeGpt) AgyClaudeGptCard.Update(_coordinator.AntigravityClaudeGptUsage, now, showBreakdown: false);
-        if (s.ShowCodex) CodexCard.Update(_coordinator.CodexUsage, now, showBreakdown: false);
+        var showRemaining = s.ShowRemaining;
+        if (s.ShowClaude) ClaudeCard.Update(_coordinator.ClaudeUsage, now, s.ShowBreakdown, showRemaining);
+        if (s.ShowAntigravityGemini) AgyGeminiCard.Update(_coordinator.AntigravityGeminiUsage, now, showBreakdown: false, showRemaining);
+        if (s.ShowAntigravityClaudeGpt) AgyClaudeGptCard.Update(_coordinator.AntigravityClaudeGptUsage, now, showBreakdown: false, showRemaining);
+        if (s.ShowCodex) CodexCard.Update(_coordinator.CodexUsage, now, showBreakdown: false, showRemaining);
 
         var anyData =
             (s.ShowClaude && _coordinator.ClaudeUsage.HasData) ||
@@ -193,15 +194,26 @@ public partial class UsagePopupWindow : Window
         // Settings labels
         SettingsLangSectionText.Text = Loc.T("表示言語 / Language", "Language / 表示言語");
         LangAutoRadio.Content = Loc.T("自動", "Auto");
+        SettingsDisplayModeSectionText.Text = Loc.T("割合の表示モード", "Percentage display");
+        ModeUsedRadio.Content = Loc.T("使用済み (%)", "Used (%)");
+        ModeRemainingRadio.Content = Loc.T("残り (%)", "Remaining (%)");
         SettingsProvidersSectionText.Text = Loc.T("表示するプロバイダー", "Visible Providers");
         ToggleAgyGeminiText.Text = Loc.T("Antigravity（Gemini 群）", "Antigravity (Gemini)");
         ToggleAgyClaudeGptText.Text = Loc.T("Antigravity（Claude / GPT 群）", "Antigravity (Claude / GPT)");
 
         SettingsIntervalSectionText.Text = Loc.T("自動更新の間隔", "Auto-refresh interval");
-        Interval2Radio.Content = Loc.T("2分", "2 min");
-        Interval3Radio.Content = Loc.T("3分", "3 min");
-        Interval5Radio.Content = Loc.T("5分", "5 min");
-        Interval10Radio.Content = Loc.T("10分", "10 min");
+        Interval30sRadio.Content = Loc.T("30秒", "30s");
+        Interval60sRadio.Content = Loc.T("60秒", "60s");
+        Interval3mRadio.Content = Loc.T("3分", "3m");
+        Interval5mRadio.Content = Loc.T("5分", "5m");
+        Interval10mRadio.Content = Loc.T("10分", "10m");
+        CustomSecondsLabelText.Text = Loc.T("秒単位で指定 (10〜3600)", "Custom seconds (10–3600)");
+        CustomSecondsUnitText.Text = Loc.T("秒", "sec");
+        ApplyCustomSecondsBtn.Content = Loc.T("適用", "Apply");
+        ShortIntervalHintText.Text = Loc.T(
+            "※ 短すぎる間隔は API 側のレート制限にかかる場合があります",
+            "* Very short intervals may trigger API rate limits");
+        UpdateIntervalSummaryText(_settingsService.Current.RefreshIntervalSeconds);
 
         SettingsOffsetLabelText.Text = Loc.T("タスクバー水平位置の微調整", "Taskbar horizontal offset");
         ToggleShowWidgetText.Text = Loc.T("タスクバーに常時表示", "Show on taskbar");
@@ -306,15 +318,15 @@ public partial class UsagePopupWindow : Window
         LangJaRadio.IsChecked = s.Language == "ja";
         LangEnRadio.IsChecked = s.Language == "en";
 
+        ModeUsedRadio.IsChecked = !s.ShowRemaining;
+        ModeRemainingRadio.IsChecked = s.ShowRemaining;
+
         ShowClaudeToggle.IsChecked = s.ShowClaude;
         ShowAgyGeminiToggle.IsChecked = s.ShowAntigravityGemini;
         ShowAgyClaudeGptToggle.IsChecked = s.ShowAntigravityClaudeGpt;
         ShowCodexToggle.IsChecked = s.ShowCodex;
 
-        Interval2Radio.IsChecked = s.RefreshIntervalMinutes <= 2;
-        Interval3Radio.IsChecked = s.RefreshIntervalMinutes == 3;
-        Interval5Radio.IsChecked = s.RefreshIntervalMinutes is >= 4 and <= 7;
-        Interval10Radio.IsChecked = s.RefreshIntervalMinutes >= 8;
+        SyncIntervalControls(s.RefreshIntervalSeconds);
 
         TaskbarOffsetSlider.Value = s.TaskbarOffsetX;
         OffsetValueText.Text = $"{s.TaskbarOffsetX} px";
@@ -325,6 +337,35 @@ public partial class UsagePopupWindow : Window
         AutoUpdateToggle.IsChecked = s.AutoCheckUpdates;
 
         _isLoadingSettingsUi = false;
+    }
+
+    private void SyncIntervalControls(int seconds)
+    {
+        Interval30sRadio.IsChecked = seconds == 30;
+        Interval60sRadio.IsChecked = seconds == 60;
+        Interval3mRadio.IsChecked = seconds == 180;
+        Interval5mRadio.IsChecked = seconds == 300;
+        Interval10mRadio.IsChecked = seconds == 600;
+        CustomSecondsBox.Text = seconds.ToString();
+        UpdateIntervalSummaryText(seconds);
+    }
+
+    private void UpdateIntervalSummaryText(int seconds)
+    {
+        if (CurrentIntervalSummaryText == null) return;
+        if (seconds < 60)
+        {
+            CurrentIntervalSummaryText.Text = Loc.IsJapanese ? $"{seconds}秒ごと" : $"Every {seconds}s";
+        }
+        else if (seconds % 60 == 0)
+        {
+            var mins = seconds / 60;
+            CurrentIntervalSummaryText.Text = Loc.IsJapanese ? $"{mins}分 ({seconds}秒) ごと" : $"Every {mins}m ({seconds}s)";
+        }
+        else
+        {
+            CurrentIntervalSummaryText.Text = Loc.IsJapanese ? $"{seconds}秒ごと" : $"Every {seconds}s";
+        }
     }
 
     private void LanguageRadio_Checked(object sender, RoutedEventArgs e)
@@ -339,16 +380,66 @@ public partial class UsagePopupWindow : Window
         _settingsService.Save();
     }
 
+    private void DisplayModeRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingSettingsUi) return;
+
+        _settingsService.Current.UsageDisplayMode = sender == ModeRemainingRadio ? "remaining" : "used";
+        _settingsService.Save();
+    }
+
     private void IntervalRadio_Checked(object sender, RoutedEventArgs e)
     {
         if (_isLoadingSettingsUi) return;
 
-        var mins = sender == Interval2Radio ? 2
-                 : sender == Interval3Radio ? 3
-                 : sender == Interval5Radio ? 5
-                 : 10;
+        var secs = sender == Interval30sRadio ? 30
+                 : sender == Interval60sRadio ? 60
+                 : sender == Interval3mRadio ? 180
+                 : sender == Interval5mRadio ? 300
+                 : 600;
 
-        _settingsService.Current.RefreshIntervalMinutes = mins;
+        _settingsService.Current.RefreshIntervalSeconds = secs;
+        _isLoadingSettingsUi = true;
+        CustomSecondsBox.Text = secs.ToString();
+        UpdateIntervalSummaryText(secs);
+        _isLoadingSettingsUi = false;
+        _settingsService.Save();
+    }
+
+    private void CustomSecondsBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        e.Handled = !e.Text.All(char.IsDigit);
+    }
+
+    private void CustomSecondsBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ApplyCustomSeconds();
+            e.Handled = true;
+        }
+    }
+
+    private void ApplyCustomSecondsBtn_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyCustomSeconds();
+    }
+
+    private void ApplyCustomSeconds()
+    {
+        if (!int.TryParse(CustomSecondsBox.Text.Trim(), out var secs))
+        {
+            CustomSecondsBox.Text = _settingsService.Current.RefreshIntervalSeconds.ToString();
+            return;
+        }
+
+        secs = Math.Clamp(secs, AppSettings.MinRefreshSeconds, AppSettings.MaxRefreshSeconds);
+        _settingsService.Current.RefreshIntervalSeconds = secs;
+
+        _isLoadingSettingsUi = true;
+        SyncIntervalControls(secs);
+        _isLoadingSettingsUi = false;
+
         _settingsService.Save();
     }
 

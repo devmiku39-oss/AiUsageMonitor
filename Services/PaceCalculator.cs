@@ -92,7 +92,12 @@ public static class PaceCalculator
     {
         if (!lastUpdated.HasValue) return Loc.T("未取得", "Not updated yet");
         var diff = now - lastUpdated.Value;
-        if (diff.TotalSeconds < 60) return Loc.T("たった今更新", "Updated less than 1 min ago");
+        if (diff.TotalSeconds < 10) return Loc.T("たった今更新", "Updated just now");
+        if (diff.TotalSeconds < 60)
+        {
+            var s = (int)diff.TotalSeconds;
+            return Loc.IsJapanese ? $"{s}秒前に更新" : $"Updated {s}s ago";
+        }
         if (diff.TotalMinutes < 60)
         {
             var m = (int)diff.TotalMinutes;

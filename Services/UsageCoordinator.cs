@@ -62,7 +62,7 @@ public sealed class UsageCoordinator : IDisposable
 
         _pollTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMinutes(Math.Max(1, _settingsService.Current.RefreshIntervalMinutes))
+            Interval = TimeSpan.FromSeconds(Math.Clamp(_settingsService.Current.RefreshIntervalSeconds, AppSettings.MinRefreshSeconds, AppSettings.MaxRefreshSeconds))
         };
         _pollTimer.Tick += async (_, _) => await RefreshAsync(force: false);
 
@@ -77,7 +77,7 @@ public sealed class UsageCoordinator : IDisposable
 
     private void OnSettingsChanged(AppSettings settings)
     {
-        _pollTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, settings.RefreshIntervalMinutes));
+        _pollTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(settings.RefreshIntervalSeconds, AppSettings.MinRefreshSeconds, AppSettings.MaxRefreshSeconds));
         StateChanged?.Invoke();
 
         // If a newly enabled provider has never been fetched yet, fetch right away

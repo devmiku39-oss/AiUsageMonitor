@@ -97,22 +97,25 @@ public partial class TaskbarWidgetWindow : Window
                 : new Thickness(0);
         }
 
-        ApplyProviderToRing(_coordinator.ClaudeUsage, now, ClaudeRing, ClaudeFiveText, ClaudeSevenText);
-        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, now, AgyGeminiRing, AgyGeminiFiveText, AgyGeminiSevenText);
-        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, now, AgyClaudeGptRing, AgyClaudeGptFiveText, AgyClaudeGptSevenText);
-        ApplyProviderToRing(_coordinator.CodexUsage, now, CodexRing, CodexFiveText, CodexSevenText);
+        var showRemaining = s.ShowRemaining;
+        ApplyProviderToRing(_coordinator.ClaudeUsage, showRemaining, now, ClaudeRing, ClaudeFiveText, ClaudeSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, showRemaining, now, AgyGeminiRing, AgyGeminiFiveText, AgyGeminiSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, showRemaining, now, AgyClaudeGptRing, AgyClaudeGptFiveText, AgyClaudeGptSevenText);
+        ApplyProviderToRing(_coordinator.CodexUsage, showRemaining, now, CodexRing, CodexFiveText, CodexSevenText);
 
         UpdateVisibilityAndLayout();
     }
 
     private static void ApplyProviderToRing(
         ProviderUsage usage,
+        bool showRemaining,
         DateTimeOffset now,
         Controls.DualRingControl ring,
         TextBlock fiveText,
         TextBlock sevenText)
     {
         ring.HasData = usage.HasData;
+        ring.ShowRemaining = showRemaining;
 
         if (usage.HasData)
         {
@@ -122,7 +125,8 @@ public partial class TaskbarWidgetWindow : Window
                 ring.OuterPercent = usage.FiveHour.EffectivePercent;
                 ring.OuterPaceFraction = usage.FiveHour.ResetsAt.HasValue ? m5.ElapsedFraction : null;
                 ring.OuterLevel = m5.Level;
-                fiveText.Text = $"{usage.FiveHour.DisplayPercent}%";
+                var displayPct = showRemaining ? Math.Clamp(100 - usage.FiveHour.DisplayPercent, 0, 100) : usage.FiveHour.DisplayPercent;
+                fiveText.Text = $"{displayPct}%";
                 fiveText.Foreground = GetPercentTextBrush(usage.FiveHour.EffectivePercent, m5.Level, isPrimary: true);
             }
             else
@@ -139,7 +143,8 @@ public partial class TaskbarWidgetWindow : Window
                 ring.InnerPercent = usage.SevenDay.EffectivePercent;
                 ring.InnerPaceFraction = usage.SevenDay.ResetsAt.HasValue ? m7.ElapsedFraction : null;
                 ring.InnerLevel = m7.Level;
-                sevenText.Text = $"{usage.SevenDay.DisplayPercent}%";
+                var displayPct = showRemaining ? Math.Clamp(100 - usage.SevenDay.DisplayPercent, 0, 100) : usage.SevenDay.DisplayPercent;
+                sevenText.Text = $"{displayPct}%";
                 sevenText.Foreground = GetPercentTextBrush(usage.SevenDay.EffectivePercent, m7.Level, isPrimary: false);
             }
             else
@@ -301,10 +306,14 @@ public partial class TaskbarWidgetWindow : Window
         MenuHideWidget.Header = Loc.T("タスクバー表示を隠す", "Hide Taskbar Widget");
         MenuExit.Header = Loc.T("終了", "Exit");
 
-        ClaudePanel.ToolTip = Loc.T("Claude Code（外周: 5時間 / 内周: 7日間）", "Claude Code (Outer: 5h / Inner: Weekly)");
-        AgyGeminiPanel.ToolTip = Loc.T("Antigravity Gemini 群（外周: 5時間 / 内周: 7日間）", "Antigravity Gemini (Outer: 5h / Inner: Weekly)");
-        AgyClaudeGptPanel.ToolTip = Loc.T("Antigravity Claude / GPT 群（外周: 5時間 / 内周: 7日間）", "Antigravity Claude / GPT (Outer: 5h / Inner: Weekly)");
-        CodexPanel.ToolTip = Loc.T("Codex（外周: 5時間 / 内周: 7日間）", "Codex (Outer: 5h / Inner: Weekly)");
+        var modeHint = _settingsService.Current.ShowRemaining
+            ? Loc.T("残り表示・外周: 5時間 / 内周: 7日間", "Remaining · Outer: 5h / Inner: Weekly")
+            : Loc.T("使用済み表示・外周: 5時間 / 内周: 7日間", "Used · Outer: 5h / Inner: Weekly");
+
+        ClaudePanel.ToolTip = $"Claude Code ({modeHint})";
+        AgyGeminiPanel.ToolTip = $"{Loc.T("Antigravity Gemini 群", "Antigravity Gemini")} ({modeHint})";
+        AgyClaudeGptPanel.ToolTip = $"{Loc.T("Antigravity Claude / GPT 群", "Antigravity Claude / GPT")} ({modeHint})";
+        CodexPanel.ToolTip = $"Codex ({modeHint})";
     }
 
     private void MenuOpenPopup_Click(object sender, RoutedEventArgs e) => WidgetClicked?.Invoke();

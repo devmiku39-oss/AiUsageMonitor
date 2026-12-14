@@ -41,9 +41,19 @@ public sealed class SettingsService
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (loaded != null)
                 {
-                    loaded.RefreshIntervalMinutes = Math.Clamp(loaded.RefreshIntervalMinutes, 1, 60);
+                    // Migrate legacy RefreshIntervalMinutes if RefreshIntervalSeconds wasn't saved yet
+                    if (!json.Contains("\"RefreshIntervalSeconds\"", StringComparison.OrdinalIgnoreCase) &&
+                        loaded.RefreshIntervalMinutes.HasValue &&
+                        loaded.RefreshIntervalMinutes.Value > 0)
+                    {
+                        loaded.RefreshIntervalSeconds = loaded.RefreshIntervalMinutes.Value * 60;
+                    }
+
+                    loaded.RefreshIntervalSeconds = Math.Clamp(loaded.RefreshIntervalSeconds, AppSettings.MinRefreshSeconds, AppSettings.MaxRefreshSeconds);
+                    loaded.RefreshIntervalMinutes = null;
                     loaded.TaskbarOffsetX = Math.Clamp(loaded.TaskbarOffsetX, -600, 200);
                     loaded.Language = loaded.Language is "ja" or "en" or "auto" ? loaded.Language : "auto";
+                    loaded.UsageDisplayMode = loaded.UsageDisplayMode is "used" or "remaining" ? loaded.UsageDisplayMode : "used";
                     loaded.LaunchAtStartup = IsStartupEnabled();
                     return loaded;
                 }
@@ -64,9 +74,11 @@ public sealed class SettingsService
     {
         try
         {
-            Current.RefreshIntervalMinutes = Math.Clamp(Current.RefreshIntervalMinutes, 1, 60);
+            Current.RefreshIntervalSeconds = Math.Clamp(Current.RefreshIntervalSeconds, AppSettings.MinRefreshSeconds, AppSettings.MaxRefreshSeconds);
+            Current.RefreshIntervalMinutes = null;
             Current.TaskbarOffsetX = Math.Clamp(Current.TaskbarOffsetX, -600, 200);
             Current.Language = Current.Language is "ja" or "en" or "auto" ? Current.Language : "auto";
+            Current.UsageDisplayMode = Current.UsageDisplayMode is "used" or "remaining" ? Current.UsageDisplayMode : "used";
             Loc.LanguageSetting = Current.Language;
             var json = JsonSerializer.Serialize(Current, JsonOptions);
             File.WriteAllText(_settingsPath, json);

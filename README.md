@@ -72,6 +72,8 @@ Each provider can be independently toggled **ON / OFF** in Settings (hiding it f
 - **Windows 11 Fluent Dark Glass UI** — Native DWM Acrylic translucency, rounded corners, specular card borders, and dynamic color-coded pace badges (`Relaxed`, `On pace`, `Elevated`, `High pace`, `Near limit`).
 - **Bilingual UI (English / Japanese)** — Switch instantly between **Auto** (matches Windows language), **Japanese**, and **English** with no restart required.
 - **Smart Taskbar Docking** — Automatically hides during fullscreen games/videos, supports horizontal offset fine-tuning via slider, and includes a system tray icon menu.
+- **Used % / Remaining % Toggle** — Switch between showing consumed quota (`30% used`) or remaining capacity (`70% left`) across both the taskbar rings and popup bars.
+- **Seconds-Level Auto-Refresh** — Choose presets (`30s`, `60s`, `3m`, `5m`, `10m`) or enter any custom interval from `10` to `3600` seconds.
 - **Built-in Auto-Updater** — Automatically checks public GitHub Releases (no token required) at startup and every 6 hours, with one-click download, verification, and self-restart.
 - **Privacy First** — 100% local. Never sends your tokens, credentials, or usage data to any third-party relay server.
 
@@ -136,9 +138,9 @@ codex login
    - Requires [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) if not already installed on your PC.
 3. Place `AiUsageMonitor.exe` in any folder and launch it.
 4. Click the rings on your taskbar to open the detail popup, then click the **gear icon** to customize:
-   - Display language (**Auto / 日本語 / English**)
+   - Display language (**Auto / 日本語 / English**) and percentage mode (**Used % / Remaining %**)
    - Visible providers (**Claude Code / Antigravity Gemini / Antigravity Claude・GPT / Codex**)
-   - Auto-refresh interval (`2`, `3`, `5`, or `10 min`)
+   - Auto-refresh interval (`30s`, `60s`, `3m`, `5m`, `10m`, or custom `10–3600s`)
    - Taskbar horizontal offset slider
    - Hide in fullscreen, Launch at Windows startup, and Auto-check for updates
 

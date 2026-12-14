@@ -45,6 +45,16 @@ public sealed class DualRingControl : FrameworkElement
         DependencyProperty.Register(nameof(InnerLevel), typeof(PaceLevel), typeof(DualRingControl),
             new FrameworkPropertyMetadata(PaceLevel.Unknown, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty ShowRemainingProperty =
+        DependencyProperty.Register(nameof(ShowRemaining), typeof(bool), typeof(DualRingControl),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public bool ShowRemaining
+    {
+        get => (bool)GetValue(ShowRemainingProperty);
+        set => SetValue(ShowRemainingProperty, value);
+    }
+
     public ProviderKind ProviderKind
     {
         get => (ProviderKind)GetValue(ProviderKindProperty);
@@ -120,20 +130,25 @@ public sealed class DualRingControl : FrameworkElement
 
         if (HasData)
         {
-            // Outer arc (5h)
-            DrawArc(dc, center, outerRadius, outerThickness, OuterPercent, GetRingBrush(ProviderKind, OuterPercent, OuterLevel));
-            // Inner arc (7d)
-            DrawArc(dc, center, innerRadius, innerThickness, InnerPercent, GetRingBrush(ProviderKind, InnerPercent, InnerLevel));
+            var outerDrawPct = ShowRemaining ? Math.Clamp(100.0 - OuterPercent, 0.0, 100.0) : OuterPercent;
+            var innerDrawPct = ShowRemaining ? Math.Clamp(100.0 - InnerPercent, 0.0, 100.0) : InnerPercent;
 
-            // Pace ticks (white radial ticks)
+            // Outer arc (5h)
+            DrawArc(dc, center, outerRadius, outerThickness, outerDrawPct, GetRingBrush(ProviderKind, OuterPercent, OuterLevel));
+            // Inner arc (7d)
+            DrawArc(dc, center, innerRadius, innerThickness, innerDrawPct, GetRingBrush(ProviderKind, InnerPercent, InnerLevel));
+
+            // Pace ticks (white radial ticks: elapsed fraction in Used mode, remaining time fraction in Remaining mode)
             if (OuterPaceFraction.HasValue && OuterPaceFraction.Value > 0.005 && OuterPaceFraction.Value < 0.995)
             {
-                DrawPaceTick(dc, center, outerRadius, outerThickness, OuterPaceFraction.Value);
+                var tickFrac = ShowRemaining ? 1.0 - OuterPaceFraction.Value : OuterPaceFraction.Value;
+                DrawPaceTick(dc, center, outerRadius, outerThickness, tickFrac);
             }
 
             if (InnerPaceFraction.HasValue && InnerPaceFraction.Value > 0.005 && InnerPaceFraction.Value < 0.995)
             {
-                DrawPaceTick(dc, center, innerRadius, innerThickness, InnerPaceFraction.Value);
+                var tickFrac = ShowRemaining ? 1.0 - InnerPaceFraction.Value : InnerPaceFraction.Value;
+                DrawPaceTick(dc, center, innerRadius, innerThickness, tickFrac);
             }
         }
 
