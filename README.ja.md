@@ -77,12 +77,65 @@
 
 ---
 
+## 事前準備：各 CLI の導入とログイン
+
+> **重要：** 本アプリは外部サーバーを介さずにローカル環境から直接クォータを取得するため、**監視したいプロバイダーの公式 CLI をインストールし、アカウントにログインしておく必要があります。**  
+> ※ すべての CLI を入れる必要はありません。使わないプロバイダーは設定画面のトグルで OFF にできます。
+
+### 1. Claude Code CLI（`claude`）
+
+PowerShell（推奨）または npm でインストールし、`claude` を起動して Claude アカウント（Pro / Max 等）でログインします。
+
+```powershell
+# インストール（PowerShell 公式インストーラー）
+irm https://claude.ai/install.ps1 | iex
+# WinGet の場合: winget install Anthropic.ClaudeCode
+# npm の場合:    npm install -g @anthropic-ai/claude-code
+
+# 起動してログイン（~/.claude/.credentials.json が作成されます）
+claude
+```
+
+### 2. Google Antigravity CLI（`agy`）
+
+PowerShell でインストールし、`agy` を起動してブラウザから Google アカウント（Google AI Pro / Ultra 等）でログインします。
+
+```powershell
+# インストール（PowerShell）
+irm https://antigravity.google/cli/install.ps1 | iex
+
+# 起動してブラウザからログイン
+agy
+
+# 任意：クォータが取得できるか確認
+agy usage --json
+```
+
+> **補足：** `PATH` に通っていない場合でも `%LOCALAPPDATA%\agy\bin\agy.exe` を自動検出します。なお、Gemini API キー単体でのログインでは `agy usage` が利用できないため、Google アカウントでログインしてください。
+
+### 3. OpenAI Codex CLI（`codex`）
+
+npm（要 Node.js）でインストールし、`codex login` で ChatGPT アカウントにログインします。
+
+```powershell
+# インストール（npm）
+npm install -g @openai/codex
+
+# ChatGPT アカウントでログイン（~/.codex/auth.json が作成されます）
+codex login
+```
+
+> **補足：** 使用枠の取得には `codex login` による ChatGPT アカウントでの OAuth ログインが必要です（API キーのみの設定では使用枠が取得できません）。
+
+---
+
 ## インストール・使い方
 
-1. [最新リリース (Releases)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest) から **`AiUsageMonitor.exe`**（単一実行ファイル）をダウンロードします。
+1. 監視したいサービスの CLI を導入・ログインします（上記の [事前準備](#事前準備各-cli-の導入とログイン) を参照）。
+2. [最新リリース (Releases)](https://github.com/kitsunejai/AiUsageMonitor/releases/latest) から **`AiUsageMonitor.exe`**（単一実行ファイル）をダウンロードします。
    - 未導入の場合は [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/ja-jp/download/dotnet/8.0) が必要です。
-2. 任意のフォルダに配置して `AiUsageMonitor.exe` を起動します。
-3. タスクバーのリングをクリックしてポップアップを開き、右下の **歯車アイコン（設定）** からお好みに調整します：
+3. 任意のフォルダに配置して `AiUsageMonitor.exe` を起動します。
+4. タスクバーのリングをクリックしてポップアップを開き、右下の **歯車アイコン（設定）** からお好みに調整します：
    - 表示言語（`自動` / `日本語` / `English`）
    - 表示するプロバイダー（4項目を個別 ON/OFF）
    - 自動更新の間隔（`2分` / `3分` / `5分` / `10分`）

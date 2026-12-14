@@ -77,12 +77,65 @@ Each provider can be independently toggled **ON / OFF** in Settings (hiding it f
 
 ---
 
+## Prerequisites: CLI Installation & Sign-In
+
+> **Important:** To fetch usage limits locally without storing third-party API keys, **AI Usage Monitor reads the local authentication / CLI of each provider**. You need to install and sign in to the official CLI for each service you want to monitor.  
+> *(You only need to set up the providers you use — any others can be turned OFF in Settings.)*
+
+### 1. Claude Code CLI (`claude`)
+
+Install via PowerShell (recommended) or npm, then launch `claude` to sign in with your Claude account (Pro / Max, etc.):
+
+```powershell
+# Install (PowerShell — Official Native Installer)
+irm https://claude.ai/install.ps1 | iex
+# Alternatively: winget install Anthropic.ClaudeCode
+# Or via npm:   npm install -g @anthropic-ai/claude-code
+
+# Launch & sign in (creates ~/.claude/.credentials.json)
+claude
+```
+
+### 2. Google Antigravity CLI (`agy`)
+
+Install via PowerShell, then launch `agy` to sign in with your Google account (Google AI Pro / Ultra, etc.):
+
+```powershell
+# Install (PowerShell)
+irm https://antigravity.google/cli/install.ps1 | iex
+
+# Launch & sign in via browser
+agy
+
+# Optional: verify quota output works
+agy usage --json
+```
+
+> **Note:** `AiUsageMonitor` automatically detects `%LOCALAPPDATA%\agy\bin\agy.exe` even if it is not on your `PATH`. Quota tracking requires a Google account sign-in (raw Gemini API key login is not supported by `agy usage`).
+
+### 3. OpenAI Codex CLI (`codex`)
+
+Install via npm (requires Node.js), then sign in with your ChatGPT account using `codex login`:
+
+```powershell
+# Install (npm)
+npm install -g @openai/codex
+
+# Sign in with your ChatGPT account (creates ~/.codex/auth.json)
+codex login
+```
+
+> **Note:** Quota monitoring requires ChatGPT OAuth sign-in via `codex login` (API key-only authentication does not expose usage windows).
+
+---
+
 ## Quick Start
 
-1. Download **`AiUsageMonitor.exe`** (single-file executable) from the [Latest Release](https://github.com/kitsunejai/AiUsageMonitor/releases/latest).
+1. Install and sign in to the CLIs you want to monitor (see [Prerequisites](#prerequisites-cli-installation--sign-in) above).
+2. Download **`AiUsageMonitor.exe`** (single-file executable) from the [Latest Release](https://github.com/kitsunejai/AiUsageMonitor/releases/latest).
    - Requires [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0) if not already installed on your PC.
-2. Place `AiUsageMonitor.exe` in any folder and launch it.
-3. Click the rings on your taskbar to open the detail popup, then click the **gear icon** to customize:
+3. Place `AiUsageMonitor.exe` in any folder and launch it.
+4. Click the rings on your taskbar to open the detail popup, then click the **gear icon** to customize:
    - Display language (**Auto / 日本語 / English**)
    - Visible providers (**Claude Code / Antigravity Gemini / Antigravity Claude・GPT / Codex**)
    - Auto-refresh interval (`2`, `3`, `5`, or `10 min`)
