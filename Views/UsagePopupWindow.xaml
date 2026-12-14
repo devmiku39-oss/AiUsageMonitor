@@ -118,7 +118,8 @@
                                                 Padding="10,5"
                                                 Margin="0,0,6,0"
                                                 Click="ApplyUpdateBtn_Click" />
-                                        <Button Content="詳細"
+                                        <Button x:Name="OpenReleaseNotesBtn"
+                                                Content="詳細"
                                                 Style="{StaticResource GlassPillButtonStyle}"
                                                 Padding="8,5"
                                                 Click="OpenReleasePageBtn_Click" />
@@ -141,13 +142,15 @@
                                     CornerRadius="12"
                                     Padding="16,18">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="表示するプロバイダーが選択されていません"
+                                    <TextBlock x:Name="EmptyStateTitleText"
+                                               Text="表示するプロバイダーが選択されていません"
                                                FontFamily="{StaticResource AppFont}"
                                                FontSize="12.5"
                                                FontWeight="SemiBold"
                                                Foreground="#D8DFEC"
                                                HorizontalAlignment="Center" />
-                                    <Button Content="設定で表示項目を選ぶ"
+                                    <Button x:Name="EmptyStateActionBtn"
+                                            Content="設定で表示項目を選ぶ"
                                             Style="{StaticResource AccentPillButtonStyle}"
                                             Margin="0,10,0,0"
                                             HorizontalAlignment="Center"
@@ -158,156 +161,182 @@
                     </ScrollViewer>
 
                     <!-- ==================== SETTINGS PANEL ==================== -->
-                    <Border x:Name="SettingsPanel"
-                            Visibility="Collapsed"
-                            Background="{StaticResource CardBgBrush}"
-                            BorderBrush="{StaticResource CardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="12"
-                            Padding="15,13"
-                            Margin="0,0,0,11">
-                        <StackPanel>
-                            <TextBlock Text="表示するプロバイダー"
-                                       FontFamily="{StaticResource AppFont}"
-                                       FontSize="12.5"
-                                       FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       Margin="0,0,0,8" />
-
-                            <Grid Margin="0,0,0,7">
-                                <TextBlock Text="Claude Code" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="ShowClaudeToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
-
-                            <Grid Margin="0,0,0,7">
-                                <TextBlock Text="Antigravity（Gemini 群）" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="ShowAgyGeminiToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
-
-                            <Grid Margin="0,0,0,7">
-                                <TextBlock Text="Antigravity（Claude / GPT 群）" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="ShowAgyClaudeGptToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
-
-                            <Grid Margin="0,0,0,10">
-                                <TextBlock Text="Codex (OpenAI)" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="ShowCodexToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
-
-                            <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,10" />
-
-                            <!-- Refresh Interval -->
-                            <TextBlock Text="自動更新の間隔"
-                                       FontFamily="{StaticResource AppFont}"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Foreground="#D4DCEB"
-                                       Margin="0,0,0,6" />
-                            <UniformGrid Columns="4" Margin="0,0,0,11">
-                                <RadioButton x:Name="Interval2Radio" Content="2分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
-                                <RadioButton x:Name="Interval3Radio" Content="3分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
-                                <RadioButton x:Name="Interval5Radio" Content="5分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
-                                <RadioButton x:Name="Interval10Radio" Content="10分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Checked="IntervalRadio_Checked" />
-                            </UniformGrid>
-
-                            <!-- Taskbar Offset Slider -->
-                            <Grid Margin="0,0,0,3">
-                                <TextBlock Text="タスクバー水平位置の微調整"
+                    <ScrollViewer x:Name="SettingsScrollViewer"
+                                  Visibility="Collapsed"
+                                  MaxHeight="680"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Margin="0,0,0,11">
+                        <Border x:Name="SettingsPanel"
+                                Background="{StaticResource CardBgBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="15,13">
+                            <StackPanel>
+                                <!-- Language Selector -->
+                                <TextBlock x:Name="SettingsLangSectionText"
+                                           Text="表示言語 / Language"
                                            FontFamily="{StaticResource AppFont}"
                                            FontSize="12"
                                            FontWeight="SemiBold"
-                                           Foreground="#D4DCEB" />
-                                <TextBlock x:Name="OffsetValueText"
-                                           Text="-36 px"
+                                           Foreground="#D4DCEB"
+                                           Margin="0,0,0,6" />
+                                <UniformGrid Columns="3" Margin="0,0,0,11">
+                                    <RadioButton x:Name="LangAutoRadio" Content="自動" GroupName="AppLang" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="LanguageRadio_Checked" />
+                                    <RadioButton x:Name="LangJaRadio" Content="日本語" GroupName="AppLang" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="LanguageRadio_Checked" />
+                                    <RadioButton x:Name="LangEnRadio" Content="English" GroupName="AppLang" Style="{StaticResource IntervalChipStyle}" Checked="LanguageRadio_Checked" />
+                                </UniformGrid>
+
+                                <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,10" />
+
+                                <TextBlock x:Name="SettingsProvidersSectionText"
+                                           Text="表示するプロバイダー"
                                            FontFamily="{StaticResource AppFont}"
-                                           FontSize="11.5"
-                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                           HorizontalAlignment="Right" />
-                            </Grid>
-                            <Slider x:Name="TaskbarOffsetSlider"
-                                    Minimum="-400"
-                                    Maximum="100"
-                                    TickFrequency="5"
-                                    IsSnapToTickEnabled="True"
-                                    Margin="0,0,0,10"
-                                    ValueChanged="TaskbarOffsetSlider_ValueChanged" />
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Margin="0,0,0,8" />
 
-                            <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,9" />
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock Text="Claude Code" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ShowClaudeToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
 
-                            <!-- App Behavior Toggles -->
-                            <Grid Margin="0,0,0,7">
-                                <TextBlock Text="タスクバーに常時表示" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="ShowWidgetToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock x:Name="ToggleAgyGeminiText" Text="Antigravity（Gemini 群）" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ShowAgyGeminiToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
 
-                            <Grid Margin="0,0,0,7">
-                                <TextBlock Text="フルスクリーン時は自動非表示" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="HideFullscreenToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock x:Name="ToggleAgyClaudeGptText" Text="Antigravity（Claude / GPT 群）" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ShowAgyClaudeGptToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
 
-                            <Grid Margin="0,0,0,7">
-                                <TextBlock Text="Windows 起動時に自動起動" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="StartupToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="Codex (OpenAI)" FontFamily="{StaticResource AppFont}" FontSize="12.5" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ShowCodexToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
 
-                            <Grid Margin="0,0,0,10">
-                                <TextBlock Text="アップデートを自動確認" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
-                                <CheckBox x:Name="AutoUpdateToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
-                            </Grid>
+                                <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,10" />
 
-                            <!-- Manual Update Check Row -->
-                            <Border Background="#0EFFFFFF"
-                                    BorderBrush="#1AFFFFFF"
-                                    BorderThickness="1"
-                                    CornerRadius="9"
-                                    Padding="10,7"
-                                    Margin="0,0,0,11">
+                                <!-- Refresh Interval -->
+                                <TextBlock x:Name="SettingsIntervalSectionText"
+                                           Text="自動更新の間隔"
+                                           FontFamily="{StaticResource AppFont}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#D4DCEB"
+                                           Margin="0,0,0,6" />
+                                <UniformGrid Columns="4" Margin="0,0,0,11">
+                                    <RadioButton x:Name="Interval2Radio" Content="2分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval3Radio" Content="3分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval5Radio" Content="5分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Margin="0,0,6,0" Checked="IntervalRadio_Checked" />
+                                    <RadioButton x:Name="Interval10Radio" Content="10分" GroupName="Interval" Style="{StaticResource IntervalChipStyle}" Checked="IntervalRadio_Checked" />
+                                </UniformGrid>
+
+                                <!-- Taskbar Offset Slider -->
+                                <Grid Margin="0,0,0,3">
+                                    <TextBlock x:Name="SettingsOffsetLabelText"
+                                               Text="タスクバー水平位置の微調整"
+                                               FontFamily="{StaticResource AppFont}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="#D4DCEB" />
+                                    <TextBlock x:Name="OffsetValueText"
+                                               Text="-36 px"
+                                               FontFamily="{StaticResource AppFont}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               HorizontalAlignment="Right" />
+                                </Grid>
+                                <Slider x:Name="TaskbarOffsetSlider"
+                                        Minimum="-400"
+                                        Maximum="100"
+                                        TickFrequency="5"
+                                        IsSnapToTickEnabled="True"
+                                        Margin="0,0,0,10"
+                                        ValueChanged="TaskbarOffsetSlider_ValueChanged" />
+
+                                <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,9" />
+
+                                <!-- App Behavior Toggles -->
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock x:Name="ToggleShowWidgetText" Text="タスクバーに常時表示" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ShowWidgetToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock x:Name="ToggleHideFullscreenText" Text="フルスクリーン時は自動非表示" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="HideFullscreenToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,7">
+                                    <TextBlock x:Name="ToggleStartupText" Text="Windows 起動時に自動起動" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="StartupToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock x:Name="ToggleAutoUpdateText" Text="アップデートを自動確認" FontFamily="{StaticResource AppFont}" FontSize="12" Foreground="#E5EAF3" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="AutoUpdateToggle" Style="{StaticResource FluentToggleStyle}" HorizontalAlignment="Right" Click="SettingToggle_Click" />
+                                </Grid>
+
+                                <!-- Manual Update Check Row -->
+                                <Border Background="#0EFFFFFF"
+                                        BorderBrush="#1AFFFFFF"
+                                        BorderThickness="1"
+                                        CornerRadius="9"
+                                        Padding="10,7"
+                                        Margin="0,0,0,11">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock x:Name="SettingsVersionText"
+                                                       Text="現在: v1.2.0"
+                                                       FontFamily="{StaticResource AppFont}"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#E2E8F0" />
+                                            <TextBlock x:Name="SettingsUpdateStatusText"
+                                                       Text="GitHub Releases から最新を確認"
+                                                       FontFamily="{StaticResource AppFont}"
+                                                       FontSize="10.5"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+                                        <Button x:Name="CheckUpdateBtn"
+                                                Grid.Column="1"
+                                                Content="更新を確認"
+                                                Style="{StaticResource GlassPillButtonStyle}"
+                                                Padding="10,5"
+                                                VerticalAlignment="Center"
+                                                Click="CheckUpdateBtn_Click" />
+                                    </Grid>
+                                </Border>
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock x:Name="SettingsVersionText"
-                                                   Text="現在: v1.1.0"
-                                                   FontFamily="{StaticResource AppFont}"
-                                                   FontSize="11.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#E2E8F0" />
-                                        <TextBlock x:Name="SettingsUpdateStatusText"
-                                                   Text="GitHub Releases から最新を確認"
-                                                   FontFamily="{StaticResource AppFont}"
-                                                   FontSize="10.5"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Margin="0,1,0,0" />
-                                    </StackPanel>
-                                    <Button x:Name="CheckUpdateBtn"
-                                            Grid.Column="1"
-                                            Content="更新を確認"
+                                    <Button x:Name="BackToOverviewBtn"
+                                            Content="概要に戻る"
                                             Style="{StaticResource GlassPillButtonStyle}"
-                                            Padding="10,5"
-                                            VerticalAlignment="Center"
-                                            Click="CheckUpdateBtn_Click" />
+                                            HorizontalAlignment="Left"
+                                            Click="BackToOverviewBtn_Click" />
+                                    <Button x:Name="ExitAppBtn"
+                                            Grid.Column="1"
+                                            Content="アプリを終了"
+                                            Style="{StaticResource DangerPillButtonStyle}"
+                                            Click="ExitAppBtn_Click" />
                                 </Grid>
-                            </Border>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Button Content="概要に戻る"
-                                        Style="{StaticResource GlassPillButtonStyle}"
-                                        HorizontalAlignment="Left"
-                                        Click="BackToOverviewBtn_Click" />
-                                <Button Grid.Column="1"
-                                        Content="アプリを終了"
-                                        Style="{StaticResource DangerPillButtonStyle}"
-                                        Click="ExitAppBtn_Click" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
 
                     <!-- ==================== FOOTER ==================== -->
                     <Rectangle Height="1" Fill="{StaticResource SubtleDividerBrush}" Margin="0,0,0,9" />

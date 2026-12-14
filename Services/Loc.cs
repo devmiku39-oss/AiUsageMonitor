@@ -1,0 +1,153 @@
+using System;
+using System.Globalization;
+using AiUsageMonitor.Models;
+
+namespace AiUsageMonitor.Services;
+
+public static class Loc
+{
+    private static string _languageSetting = "auto";
+
+    public static string LanguageSetting
+    {
+        get => _languageSetting;
+        set => _languageSetting = value is "ja" or "en" or "auto" ? value : "auto";
+    }
+
+    public static bool IsJapanese => _languageSetting switch
+    {
+        "ja" => true,
+        "en" => false,
+        _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ja", StringComparison.OrdinalIgnoreCase)
+    };
+
+    public static string T(string ja, string en) => IsJapanese ? ja : en;
+
+    public static string AppTitle => T("AI 使用量モニター", "AI Usage Monitor");
+    public static string HeaderSubtitle => T("5時間枠 / 7日間枠", "5-Hour / Weekly");
+    public static string SettingsTitle => T("設定", "Settings");
+
+    // Provider subtitles
+    public static string GeminiGroupLabel => T("Gemini 群", "Gemini");
+    public static string ClaudeGptGroupLabel => T("Claude / GPT 群", "Claude / GPT");
+
+    public static string GetProviderPlanDisplay(ProviderKind kind, string? planLabel)
+    {
+        return kind switch
+        {
+            ProviderKind.AntigravityGemini => GeminiGroupLabel,
+            ProviderKind.AntigravityClaudeGpt => ClaudeGptGroupLabel,
+            _ => planLabel ?? string.Empty
+        };
+    }
+
+    // Window labels
+    public static string FormatWindowLabel(TimeSpan duration, bool isPrimary)
+    {
+        var hours = Math.Round(duration.TotalHours);
+        if (hours == 5) return T("5時間枠", "5 hours");
+        if (Math.Abs(duration.TotalDays - 7) < 0.2) return T("7日間（週次）", "Weekly");
+        if (duration.TotalDays >= 1)
+        {
+            var d = (int)Math.Round(duration.TotalDays);
+            return IsJapanese ? $"{d}日間枠" : $"{d} days";
+        }
+        if (hours >= 1)
+        {
+            var h = (int)hours;
+            return IsJapanese ? $"{h}時間枠" : $"{h} hours";
+        }
+        return isPrimary ? T("5時間枠", "5 hours") : T("7日間（週次）", "Weekly");
+    }
+
+    // Availability status messages (re-evaluated live when language changes)
+    public static (string Title, string Hint) GetAvailabilityText(ProviderUsage usage)
+    {
+        switch (usage.Kind)
+        {
+            case ProviderKind.Claude:
+                return usage.Availability switch
+                {
+                    ProviderAvailability.Loading => (T("データを取得しています...", "Loading usage..."), string.Empty),
+                    ProviderAvailability.NotInstalled => (
+                        T("Claude Code の認証情報が見つかりません", "Claude Code credentials not found"),
+                        T("Claude Code をインストールしてログインすると自動で連携されます。", "Install and sign in to Claude Code to connect automatically.")),
+                    ProviderAvailability.NotAuthenticated => (
+                        T("Claude Code のセッション確認が必要です", "Claude Code sign-in required"),
+                        T("ターミナルで `claude` を開いてログイン／セッション更新してください。", "Open `claude` in your terminal to sign in or refresh your session.")),
+                    ProviderAvailability.RateLimited => (
+                        T("一時的にレート制限中です", "Temporarily rate limited"),
+                        T("数分後に自動で再取得します。", "Will retry automatically in a few minutes.")),
+                    _ => (
+                        T("使用量の取得に失敗しました", "Failed to fetch usage"),
+                        usage.DetailHint ?? string.Empty)
+                };
+
+            case ProviderKind.AntigravityGemini:
+            case ProviderKind.AntigravityClaudeGpt:
+                return usage.Availability switch
+                {
+                    ProviderAvailability.Loading => (T("データを取得しています...", "Loading usage..."), string.Empty),
+                    ProviderAvailability.NotInstalled => (
+                        T("公式 CLI（agy）が未インストールです", "Official CLI (agy) not installed"),
+                        T("公式 CLI をインストールしてログインすると 5時間枠・週間枠の使用量が自動表示されます。", "Install the official CLI and sign in to track 5-hour and weekly limits.")),
+                    ProviderAvailability.NotAuthenticated => (
+                        T("Antigravity CLI に未ログインです", "Not signed in to Antigravity CLI"),
+                        T("ターミナルで `agy` を実行し、Google アカウントでログインしてください。", "Run `agy` in your terminal and sign in with your Google account.")),
+                    _ => (
+                        T("クォータ情報を読み取れませんでした", "Could not read Antigravity quota"),
+                        usage.DetailHint ?? T("ターミナルで `agy usage` が動作するか確認してください。", "Check if `agy usage` works in your terminal."))
+                };
+
+            case ProviderKind.Codex:
+                return usage.Availability switch
+                {
+                    ProviderAvailability.Loading => (T("データを取得しています...", "Loading usage..."), string.Empty),
+                    ProviderAvailability.NotInstalled => (
+                        T("Codex CLI の認証情報が見つかりません", "Codex CLI credentials not found"),
+                        T("Codex CLI をインストールして `codex login` でログインすると自動連携されます。", "Install Codex CLI and run `codex login` to connect automatically.")),
+                    ProviderAvailability.NotAuthenticated => (
+                        T("Codex CLI に未ログインです", "Codex CLI sign-in required"),
+                        T("ターミナルで `codex login` を実行し、ChatGPT アカウントでログインしてください。", "Run `codex login` in your terminal with your ChatGPT account.")),
+                    ProviderAvailability.RateLimited => (
+                        T("一時的にレート制限中です", "Temporarily rate limited"),
+                        T("数分後に自動で再取得します。", "Will retry automatically in a few minutes.")),
+                    _ => (
+                        T("Codex の使用量取得に失敗しました", "Failed to fetch Codex usage"),
+                        usage.DetailHint ?? string.Empty)
+                };
+
+            default:
+                return (usage.StatusMessage ?? string.Empty, usage.DetailHint ?? string.Empty);
+        }
+    }
+
+    public static string GetAvailabilityBadge(ProviderAvailability availability) => availability switch
+    {
+        ProviderAvailability.Loading => T("読込中", "Loading"),
+        ProviderAvailability.NotInstalled => T("未導入", "Not installed"),
+        ProviderAvailability.NotAuthenticated => T("未ログイン", "Sign in"),
+        ProviderAvailability.RateLimited => T("制限中", "Rate limited"),
+        _ => T("取得不可", "Unavailable")
+    };
+
+    public static string GetBreakdownDisplayName(string key, string fallback) => key switch
+    {
+        "claude_code" => "Code",
+        "chat" => "Chat",
+        "claude_duet" => "Duet",
+        "cowork" => "Cowork",
+        "other" => T("その他", "Other"),
+        _ => fallback
+    };
+
+    public static string GetCacheNotice(string? rawStatus)
+    {
+        if (string.IsNullOrWhiteSpace(rawStatus)) return string.Empty;
+        if (rawStatus.Contains("rate_limit", StringComparison.OrdinalIgnoreCase) || rawStatus.Contains("制限"))
+            return T("※ API取得制限中のためキャッシュを表示中", "* Rate limited; showing cached data");
+        if (rawStatus.Contains("error", StringComparison.OrdinalIgnoreCase) || rawStatus.Contains("通信"))
+            return T("※ 通信エラーのため前回値を表示中", "* Network error; showing last cached data");
+        return $"※ {rawStatus}";
+    }
+}

@@ -6,6 +6,7 @@ namespace AiUsageMonitor.Services;
 public static class PaceCalculator
 {
     private static readonly string[] JapaneseDays = ["日", "月", "火", "水", "木", "金", "土"];
+    private static readonly string[] EnglishDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
     public static PaceMetrics Calculate(QuotaWindow window, DateTimeOffset now)
     {
@@ -79,22 +80,32 @@ public static class PaceCalculator
 
     public static string GetBadgeText(PaceLevel level) => level switch
     {
-        PaceLevel.Relaxed => "余裕あり",
-        PaceLevel.Normal => "ペース良好",
-        PaceLevel.Elevated => "やや高め",
-        PaceLevel.High => "ハイペース",
-        PaceLevel.Critical => "上限間近",
-        _ => "取得待機"
+        PaceLevel.Relaxed => Loc.T("余裕あり", "Relaxed"),
+        PaceLevel.Normal => Loc.T("ペース良好", "On pace"),
+        PaceLevel.Elevated => Loc.T("やや高め", "Elevated"),
+        PaceLevel.High => Loc.T("ハイペース", "High pace"),
+        PaceLevel.Critical => Loc.T("上限間近", "Near limit"),
+        _ => Loc.T("取得待機", "Waiting")
     };
 
     public static string FormatRelativeUpdated(DateTimeOffset? lastUpdated, DateTimeOffset now)
     {
-        if (!lastUpdated.HasValue) return "未取得";
+        if (!lastUpdated.HasValue) return Loc.T("未取得", "Not updated yet");
         var diff = now - lastUpdated.Value;
-        if (diff.TotalSeconds < 60) return "たった今更新";
-        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}分前に更新";
-        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}時間前に更新";
-        return $"{lastUpdated.Value.ToLocalTime():M/d HH:mm} 更新";
+        if (diff.TotalSeconds < 60) return Loc.T("たった今更新", "Updated less than 1 min ago");
+        if (diff.TotalMinutes < 60)
+        {
+            var m = (int)diff.TotalMinutes;
+            return Loc.IsJapanese ? $"{m}分前に更新" : $"Updated {m} min ago";
+        }
+        if (diff.TotalHours < 24)
+        {
+            var h = (int)diff.TotalHours;
+            return Loc.IsJapanese ? $"{h}時間前に更新" : $"Updated {h} h ago";
+        }
+        return Loc.IsJapanese
+            ? $"{lastUpdated.Value.ToLocalTime():M/d HH:mm} 更新"
+            : $"Updated {lastUpdated.Value.ToLocalTime():MMM d HH:mm}";
     }
 
     private static PaceLevel ClassifyWindowLevel(
@@ -115,16 +126,24 @@ public static class PaceCalculator
     private static string FormatResetText(DateTimeOffset? resetsAt, TimeSpan? remaining)
     {
         if (!resetsAt.HasValue || !remaining.HasValue)
-            return "リセット時刻不明";
+            return Loc.T("リセット時刻不明", "Reset time unknown");
 
         if (remaining.Value.TotalSeconds <= 30)
-            return "まもなくリセット";
+            return Loc.T("まもなくリセット", "Resets shortly");
 
         var local = resetsAt.Value.ToLocalTime();
-        var dow = JapaneseDays[(int)local.DayOfWeek];
-        var timePart = $"{dow} {local:HH:mm}";
-        var durPart = FormatJapaneseDuration(remaining.Value);
-        return $"あと {durPart}（{timePart}）";
+        var durPart = FormatDuration(remaining.Value);
+
+        if (Loc.IsJapanese)
+        {
+            var dow = JapaneseDays[(int)local.DayOfWeek];
+            return $"あと {durPart}（{dow} {local:HH:mm}）";
+        }
+        else
+        {
+            var dow = EnglishDays[(int)local.DayOfWeek];
+            return $"Resets in {durPart} ({dow} {local:HH:mm})";
+        }
     }
 
     private static string FormatPaceSummary(
@@ -135,47 +154,54 @@ public static class PaceCalculator
         bool hasResetTime)
     {
         if (used >= 100.0)
-            return "上限に到達";
+            return Loc.T("上限に到達", "Limit reached");
 
         if (!hasResetTime)
-            return $"残り {Math.Max(0, (int)Math.Round(100 - used))}%";
+        {
+            var left = Math.Max(0, (int)Math.Round(100 - used));
+            return Loc.IsJapanese ? $"残り {left}%" : $"{left}% remaining";
+        }
 
         var roundedDelta = (int)Math.Round(Math.Abs(deltaPts));
 
         if (deltaPts <= -2.0)
-            return $"余裕 +{roundedDelta}pt";
+            return Loc.IsJapanese ? $"余裕 +{roundedDelta}pt" : $"{roundedDelta} pts to spare";
 
         if (deltaPts < 5.0)
-            return "標準ペース";
+            return Loc.T("標準ペース", "On pace");
 
         if (timeToExhaust.HasValue && remaining.HasValue && timeToExhaust.Value < remaining.Value)
         {
-            return $"超過 +{roundedDelta}pt・あと {FormatJapaneseDuration(timeToExhaust.Value)} で上限予測";
+            var dur = FormatDuration(timeToExhaust.Value);
+            return Loc.IsJapanese
+                ? $"超過 +{roundedDelta}pt・あと {dur} で上限予測"
+                : $"{roundedDelta} pts above · runs out in {dur}";
         }
 
-        return $"ペース超過 +{roundedDelta}pt";
+        return Loc.IsJapanese ? $"ペース超過 +{roundedDelta}pt" : $"{roundedDelta} pts above pace";
     }
 
-    public static string FormatJapaneseDuration(TimeSpan span)
+    public static string FormatDuration(TimeSpan span)
     {
         if (span.TotalMinutes < 1)
-            return "1分未満";
+            return Loc.T("1分未満", "< 1 min");
 
         var totalMinutes = (int)Math.Ceiling(span.TotalMinutes);
         var days = totalMinutes / (24 * 60);
         var hours = (totalMinutes % (24 * 60)) / 60;
         var minutes = totalMinutes % 60;
 
-        if (days > 0)
+        if (Loc.IsJapanese)
         {
-            return hours > 0 ? $"{days}日{hours}時間" : $"{days}日";
+            if (days > 0) return hours > 0 ? $"{days}日{hours}時間" : $"{days}日";
+            if (hours > 0) return minutes > 0 ? $"{hours}時間{minutes}分" : $"{hours}時間";
+            return $"{minutes}分";
         }
-
-        if (hours > 0)
+        else
         {
-            return minutes > 0 ? $"{hours}時間{minutes}分" : $"{hours}時間";
+            if (days > 0) return hours > 0 ? $"{days} d {hours} h" : $"{days} d";
+            if (hours > 0) return minutes > 0 ? $"{hours} h {minutes} min" : $"{hours} h";
+            return $"{minutes} min";
         }
-
-        return $"{minutes}分";
     }
 }

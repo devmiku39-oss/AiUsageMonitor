@@ -78,6 +78,8 @@ public partial class TaskbarWidgetWindow : Window
         var now = DateTimeOffset.UtcNow;
         var s = _settingsService.Current;
 
+        ApplyLocalization();
+
         ClaudePanel.Visibility = s.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
         AgyGeminiPanel.Visibility = s.ShowAntigravityGemini ? Visibility.Visible : Visibility.Collapsed;
         AgyClaudeGptPanel.Visibility = s.ShowAntigravityClaudeGpt ? Visibility.Visible : Visibility.Collapsed;
@@ -289,6 +291,20 @@ public partial class TaskbarWidgetWindow : Window
             RootPill.ContextMenu.PlacementTarget = RootPill;
             RootPill.ContextMenu.IsOpen = true;
         }
+    }
+
+    private void ApplyLocalization()
+    {
+        MenuOpenPopup.Header = Loc.T("詳細パネルを開く", "Open Details");
+        MenuRefresh.Header = Loc.T("今すぐ更新", "Refresh Now");
+        MenuSettings.Header = Loc.T("設定", "Settings");
+        MenuHideWidget.Header = Loc.T("タスクバー表示を隠す", "Hide Taskbar Widget");
+        MenuExit.Header = Loc.T("終了", "Exit");
+
+        ClaudePanel.ToolTip = Loc.T("Claude Code（外周: 5時間 / 内周: 7日間）", "Claude Code (Outer: 5h / Inner: Weekly)");
+        AgyGeminiPanel.ToolTip = Loc.T("Antigravity Gemini 群（外周: 5時間 / 内周: 7日間）", "Antigravity Gemini (Outer: 5h / Inner: Weekly)");
+        AgyClaudeGptPanel.ToolTip = Loc.T("Antigravity Claude / GPT 群（外周: 5時間 / 内周: 7日間）", "Antigravity Claude / GPT (Outer: 5h / Inner: Weekly)");
+        CodexPanel.ToolTip = Loc.T("Codex（外周: 5時間 / 内周: 7日間）", "Codex (Outer: 5h / Inner: Weekly)");
     }
 
     private void MenuOpenPopup_Click(object sender, RoutedEventArgs e) => WidgetClicked?.Invoke();

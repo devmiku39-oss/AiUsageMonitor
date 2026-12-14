@@ -13,4 +13,6 @@ public sealed class AppSettings
     public bool LaunchAtStartup { get; set; } = false;
     public bool ShowBreakdown { get; set; } = true;
     public bool AutoCheckUpdates { get; set; } = true;
+    /// <summary>"auto", "ja", or "en"</summary>
+    public string Language { get; set; } = "auto";
 }

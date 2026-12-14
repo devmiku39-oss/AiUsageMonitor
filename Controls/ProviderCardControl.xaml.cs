@@ -14,6 +14,7 @@ public partial class ProviderCardControl : UserControl
 {
     private string? _installCommand;
     private string? _docsUrl;
+    private bool _showingCopiedState;
 
     public ProviderCardControl()
     {
@@ -33,10 +34,11 @@ public partial class ProviderCardControl : UserControl
         FiveBar.ProviderKind = usage.Kind;
         SevenBar.ProviderKind = usage.Kind;
 
-        if (!string.IsNullOrWhiteSpace(usage.PlanLabel))
+        var planDisplay = Loc.GetProviderPlanDisplay(usage.Kind, usage.PlanLabel);
+        if (!string.IsNullOrWhiteSpace(planDisplay))
         {
             PlanBadge.Visibility = Visibility.Visible;
-            PlanText.Text = usage.PlanLabel;
+            PlanText.Text = planDisplay;
             ApplyPlanPillTint(usage.Kind);
         }
         else
@@ -55,13 +57,15 @@ public partial class ProviderCardControl : UserControl
             var overall = PaceCalculator.CalculateOverallLevel(usage, now);
             ApplyBadgeStyle(PaceCalculator.GetBadgeText(overall), overall);
 
-            RenderWindowRow(usage.FiveHour, "5時間枠", now, FiveLabelText, FiveResetText, FiveBar, FiveUsedText, FivePaceText);
-            RenderWindowRow(usage.SevenDay, "7日間（週次）", now, SevenLabelText, SevenResetText, SevenBar, SevenUsedText, SevenPaceText);
+            RenderWindowRow(usage.FiveHour, isPrimary: true, now, FiveLabelText, FiveResetText, FiveBar, FiveUsedText, FivePaceText);
+            RenderWindowRow(usage.SevenDay, isPrimary: false, now, SevenLabelText, SevenResetText, SevenBar, SevenUsedText, SevenPaceText);
 
             if (showBreakdown && usage.WeeklyBreakdown.Count > 0)
             {
-                var summary = string.Join("  ·  ", usage.WeeklyBreakdown.Take(4).Select(b => $"{b.DisplayName} {b.PercentOfLimit}%"));
-                BreakdownText.Text = $"週間内訳:  {summary}";
+                var summary = string.Join("  ·  ", usage.WeeklyBreakdown.Take(4)
+                    .Select(b => $"{Loc.GetBreakdownDisplayName(b.Key, b.DisplayName)} {b.PercentOfLimit}%"));
+                var prefix = Loc.T("週間内訳:", "Weekly breakdown:");
+                BreakdownText.Text = $"{prefix}  {summary}";
                 BreakdownContainer.Visibility = Visibility.Visible;
             }
             else
@@ -71,7 +75,7 @@ public partial class ProviderCardControl : UserControl
 
             if (!string.IsNullOrWhiteSpace(usage.StatusMessage))
             {
-                CacheNoticeText.Text = $"※ {usage.StatusMessage}";
+                CacheNoticeText.Text = Loc.GetCacheNotice(usage.StatusMessage);
                 CacheNoticeText.Visibility = Visibility.Visible;
             }
             else
@@ -84,24 +88,23 @@ public partial class ProviderCardControl : UserControl
             DataPanel.Visibility = Visibility.Collapsed;
             StatusPanel.Visibility = Visibility.Visible;
 
-            var badgeLabel = usage.Availability switch
-            {
-                ProviderAvailability.Loading => "読込中",
-                ProviderAvailability.NotInstalled => "未導入",
-                ProviderAvailability.NotAuthenticated => "未ログイン",
-                ProviderAvailability.RateLimited => "制限中",
-                _ => "取得不可"
-            };
-            ApplyNeutralBadge(badgeLabel);
+            ApplyNeutralBadge(Loc.GetAvailabilityBadge(usage.Availability));
 
-            StatusTitle.Text = usage.StatusMessage ?? "データを取得しています...";
-            StatusHint.Text = usage.DetailHint ?? string.Empty;
-            StatusHint.Visibility = string.IsNullOrWhiteSpace(usage.DetailHint) ? Visibility.Collapsed : Visibility.Visible;
+            var (title, hint) = Loc.GetAvailabilityText(usage);
+            StatusTitle.Text = title;
+            StatusHint.Text = hint;
+            StatusHint.Visibility = string.IsNullOrWhiteSpace(hint) ? Visibility.Collapsed : Visibility.Visible;
 
             var hasActions = !string.IsNullOrWhiteSpace(_installCommand) || !string.IsNullOrWhiteSpace(_docsUrl);
             ActionPanel.Visibility = hasActions ? Visibility.Visible : Visibility.Collapsed;
             CopyCommandBtn.Visibility = !string.IsNullOrWhiteSpace(_installCommand) ? Visibility.Visible : Visibility.Collapsed;
             OpenDocsBtn.Visibility = !string.IsNullOrWhiteSpace(_docsUrl) ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!_showingCopiedState)
+            {
+                CopyCommandBtn.Content = Loc.T("導入コマンドをコピー", "Copy install command");
+            }
+            OpenDocsBtn.Content = Loc.T("公式ガイドを開く", "How to install");
         }
     }
 
@@ -134,7 +137,7 @@ public partial class ProviderCardControl : UserControl
 
     private static void RenderWindowRow(
         QuotaWindow? window,
-        string defaultLabel,
+        bool isPrimary,
         DateTimeOffset now,
         TextBlock labelText,
         TextBlock resetText,
@@ -142,15 +145,17 @@ public partial class ProviderCardControl : UserControl
         TextBlock usedText,
         TextBlock paceText)
     {
-        labelText.Text = string.IsNullOrWhiteSpace(window?.Label) ? defaultLabel : window.Label;
+        labelText.Text = window != null
+            ? Loc.FormatWindowLabel(window.WindowDuration, isPrimary)
+            : (isPrimary ? Loc.T("5時間枠", "5 hours") : Loc.T("7日間（週次）", "Weekly"));
 
         if (window == null)
         {
-            resetText.Text = "データなし";
+            resetText.Text = Loc.T("データなし", "No data");
             bar.Percent = 0;
             bar.PaceFraction = null;
             bar.PaceLevel = PaceLevel.Unknown;
-            usedText.Text = "--% 使用済み";
+            usedText.Text = Loc.T("--% 使用済み", "--% used");
             paceText.Text = string.Empty;
             return;
         }
@@ -160,7 +165,7 @@ public partial class ProviderCardControl : UserControl
         bar.Percent = window.EffectivePercent;
         bar.PaceFraction = window.ResetsAt.HasValue ? metrics.ElapsedFraction : null;
         bar.PaceLevel = metrics.Level;
-        usedText.Text = $"{window.DisplayPercent}% 使用済み";
+        usedText.Text = Loc.IsJapanese ? $"{window.DisplayPercent}% 使用済み" : $"{window.DisplayPercent}% used";
         paceText.Text = metrics.PaceSummaryText;
         paceText.Foreground = GetPaceTextBrush(metrics);
     }
@@ -231,13 +236,15 @@ public partial class ProviderCardControl : UserControl
         try
         {
             System.Windows.Clipboard.SetText(_installCommand);
-            CopyCommandBtn.Content = "コピーしました ✓";
+            _showingCopiedState = true;
+            CopyCommandBtn.Content = Loc.T("コピーしました ✓", "Copied ✓");
             await Task.Delay(2000);
-            CopyCommandBtn.Content = "導入コマンドをコピー";
+            _showingCopiedState = false;
+            CopyCommandBtn.Content = Loc.T("導入コマンドをコピー", "Copy install command");
         }
         catch
         {
-            // Ignore clipboard contention
+            _showingCopiedState = false;
         }
     }
 

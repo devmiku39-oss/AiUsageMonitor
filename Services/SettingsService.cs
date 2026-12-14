@@ -28,6 +28,7 @@ public sealed class SettingsService
         Directory.CreateDirectory(dir);
         _settingsPath = Path.Combine(dir, "settings.json");
         Current = Load();
+        Loc.LanguageSetting = Current.Language;
     }
 
     private AppSettings Load()
@@ -42,6 +43,7 @@ public sealed class SettingsService
                 {
                     loaded.RefreshIntervalMinutes = Math.Clamp(loaded.RefreshIntervalMinutes, 1, 60);
                     loaded.TaskbarOffsetX = Math.Clamp(loaded.TaskbarOffsetX, -600, 200);
+                    loaded.Language = loaded.Language is "ja" or "en" or "auto" ? loaded.Language : "auto";
                     loaded.LaunchAtStartup = IsStartupEnabled();
                     return loaded;
                 }
@@ -64,6 +66,8 @@ public sealed class SettingsService
         {
             Current.RefreshIntervalMinutes = Math.Clamp(Current.RefreshIntervalMinutes, 1, 60);
             Current.TaskbarOffsetX = Math.Clamp(Current.TaskbarOffsetX, -600, 200);
+            Current.Language = Current.Language is "ja" or "en" or "auto" ? Current.Language : "auto";
+            Loc.LanguageSetting = Current.Language;
             var json = JsonSerializer.Serialize(Current, JsonOptions);
             File.WriteAllText(_settingsPath, json);
             SetStartupEnabled(Current.LaunchAtStartup);

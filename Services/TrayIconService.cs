@@ -10,6 +10,12 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly Icon _trayIcon;
+    private readonly WinForms.ToolStripMenuItem _openItem;
+    private readonly WinForms.ToolStripMenuItem _refreshItem;
+    private readonly WinForms.ToolStripMenuItem _checkUpdateItem;
+    private readonly WinForms.ToolStripMenuItem _toggleWidgetItem;
+    private readonly WinForms.ToolStripMenuItem _settingsItem;
+    private readonly WinForms.ToolStripMenuItem _exitItem;
 
     public event Action? TogglePopupRequested;
     public event Action? OpenSettingsRequested;
@@ -22,23 +28,32 @@ public sealed class TrayIconService : IDisposable
     {
         _trayIcon = CreateAppIcon();
 
+        _openItem = new WinForms.ToolStripMenuItem("", null, (_, _) => TogglePopupRequested?.Invoke());
+        _refreshItem = new WinForms.ToolStripMenuItem("", null, (_, _) => RefreshRequested?.Invoke());
+        _checkUpdateItem = new WinForms.ToolStripMenuItem("", null, (_, _) => CheckUpdatesRequested?.Invoke());
+        _toggleWidgetItem = new WinForms.ToolStripMenuItem("", null, (_, _) => ToggleWidgetRequested?.Invoke());
+        _settingsItem = new WinForms.ToolStripMenuItem("", null, (_, _) => OpenSettingsRequested?.Invoke());
+        _exitItem = new WinForms.ToolStripMenuItem("", null, (_, _) => ExitRequested?.Invoke());
+
         var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("詳細パネルを表示", null, (_, _) => TogglePopupRequested?.Invoke());
-        menu.Items.Add("今すぐ更新", null, (_, _) => RefreshRequested?.Invoke());
-        menu.Items.Add("アップデートを確認", null, (_, _) => CheckUpdatesRequested?.Invoke());
+        menu.Items.Add(_openItem);
+        menu.Items.Add(_refreshItem);
+        menu.Items.Add(_checkUpdateItem);
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("タスクバー表示の切替", null, (_, _) => ToggleWidgetRequested?.Invoke());
-        menu.Items.Add("設定", null, (_, _) => OpenSettingsRequested?.Invoke());
+        menu.Items.Add(_toggleWidgetItem);
+        menu.Items.Add(_settingsItem);
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("終了", null, (_, _) => ExitRequested?.Invoke());
+        menu.Items.Add(_exitItem);
 
         _notifyIcon = new WinForms.NotifyIcon
         {
             Icon = _trayIcon,
-            Text = "AI 使用量モニター (Claude / Antigravity)",
+            Text = Loc.AppTitle,
             Visible = true,
             ContextMenuStrip = menu
         };
+
+        ApplyLocalization();
 
         _notifyIcon.MouseClick += (_, e) =>
         {
@@ -47,6 +62,16 @@ public sealed class TrayIconService : IDisposable
                 TogglePopupRequested?.Invoke();
             }
         };
+    }
+
+    public void ApplyLocalization()
+    {
+        _openItem.Text = Loc.T("詳細パネルを表示", "Open Details");
+        _refreshItem.Text = Loc.T("今すぐ更新", "Refresh Now");
+        _checkUpdateItem.Text = Loc.T("アップデートを確認", "Check for Updates");
+        _toggleWidgetItem.Text = Loc.T("タスクバー表示の切替", "Toggle Taskbar Widget");
+        _settingsItem.Text = Loc.T("設定", "Settings");
+        _exitItem.Text = Loc.T("終了", "Exit");
     }
 
     public void UpdateTooltip(string text)

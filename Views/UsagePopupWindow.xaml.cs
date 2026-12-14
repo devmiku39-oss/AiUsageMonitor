@@ -83,9 +83,9 @@ public partial class UsagePopupWindow : Window
         SetSettingsMode(openSettings);
         RefreshUi();
 
-        // Cap scroll viewer height dynamically to monitor work area
         var maxScrollH = Math.Max(320, SystemParameters.WorkArea.Height - 135);
         OverviewScrollViewer.MaxHeight = maxScrollH;
+        SettingsScrollViewer.MaxHeight = maxScrollH;
 
         Opacity = 0;
         Show();
@@ -133,9 +133,11 @@ public partial class UsagePopupWindow : Window
         var now = DateTimeOffset.UtcNow;
         var s = _settingsService.Current;
 
+        ApplyLocalization();
+
         UpdateRefreshSpinner(_coordinator.IsRefreshing);
         FooterUpdatedText.Text = _coordinator.IsRefreshing
-            ? "最新データを取得中..."
+            ? Loc.T("最新データを取得中...", "Refreshing...")
             : PaceCalculator.FormatRelativeUpdated(_coordinator.LastUpdated, now);
 
         ClaudeCard.Visibility = s.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
@@ -143,7 +145,6 @@ public partial class UsagePopupWindow : Window
         AgyClaudeGptCard.Visibility = s.ShowAntigravityClaudeGpt ? Visibility.Visible : Visibility.Collapsed;
         CodexCard.Visibility = s.ShowCodex ? Visibility.Visible : Visibility.Collapsed;
 
-        // Clean bottom spacing between visible cards (no trailing gap)
         var visibleCards = new[] { ClaudeCard, AgyGeminiCard, AgyClaudeGptCard, CodexCard }
             .Where(c => c.Visibility == Visibility.Visible)
             .ToArray();
@@ -177,9 +178,47 @@ public partial class UsagePopupWindow : Window
         RefreshUpdateUi();
     }
 
+    private void ApplyLocalization()
+    {
+        Title = Loc.AppTitle;
+        HeaderTitleText.Text = _inSettingsMode ? Loc.SettingsTitle : Loc.AppTitle;
+        HeaderSubtitleText.Text = _inSettingsMode
+            ? $"AI Usage Monitor {_updateService.CurrentVersionText}"
+            : Loc.HeaderSubtitle;
+
+        OpenReleaseNotesBtn.Content = Loc.T("詳細", "Notes");
+        EmptyStateTitleText.Text = Loc.T("表示するプロバイダーが選択されていません", "No providers selected");
+        EmptyStateActionBtn.Content = Loc.T("設定で表示項目を選ぶ", "Select providers in Settings");
+
+        // Settings labels
+        SettingsLangSectionText.Text = Loc.T("表示言語 / Language", "Language / 表示言語");
+        LangAutoRadio.Content = Loc.T("自動", "Auto");
+        SettingsProvidersSectionText.Text = Loc.T("表示するプロバイダー", "Visible Providers");
+        ToggleAgyGeminiText.Text = Loc.T("Antigravity（Gemini 群）", "Antigravity (Gemini)");
+        ToggleAgyClaudeGptText.Text = Loc.T("Antigravity（Claude / GPT 群）", "Antigravity (Claude / GPT)");
+
+        SettingsIntervalSectionText.Text = Loc.T("自動更新の間隔", "Auto-refresh interval");
+        Interval2Radio.Content = Loc.T("2分", "2 min");
+        Interval3Radio.Content = Loc.T("3分", "3 min");
+        Interval5Radio.Content = Loc.T("5分", "5 min");
+        Interval10Radio.Content = Loc.T("10分", "10 min");
+
+        SettingsOffsetLabelText.Text = Loc.T("タスクバー水平位置の微調整", "Taskbar horizontal offset");
+        ToggleShowWidgetText.Text = Loc.T("タスクバーに常時表示", "Show on taskbar");
+        ToggleHideFullscreenText.Text = Loc.T("フルスクリーン時は自動非表示", "Hide in fullscreen");
+        ToggleStartupText.Text = Loc.T("Windows 起動時に自動起動", "Launch at Windows startup");
+        ToggleAutoUpdateText.Text = Loc.T("アップデートを自動確認", "Auto-check for updates");
+
+        BackToOverviewBtn.Content = Loc.T("概要に戻る", "Back");
+        ExitAppBtn.Content = Loc.T("アプリを終了", "Exit");
+
+        RefreshBtn.ToolTip = Loc.T("今すぐ更新", "Refresh now");
+        SettingsBtn.ToolTip = Loc.T("設定", "Settings");
+    }
+
     private void RefreshUpdateUi()
     {
-        SettingsVersionText.Text = $"現在: {_updateService.CurrentVersionText}";
+        SettingsVersionText.Text = Loc.T($"現在: {_updateService.CurrentVersionText}", $"Current: {_updateService.CurrentVersionText}");
 
         var state = _updateService.State;
         var update = _updateService.AvailableUpdate;
@@ -193,30 +232,38 @@ public partial class UsagePopupWindow : Window
         {
             UpdateBannerTitle.Text = state switch
             {
-                UpdateState.Downloading => $"更新をダウンロード中 ({_updateService.DownloadProgress}%)",
-                UpdateState.Applying => "アップデートを適用して再起動中...",
-                _ => $"新しいバージョン {update.TagName} が利用可能です"
+                UpdateState.Downloading => Loc.T($"更新をダウンロード中 ({_updateService.DownloadProgress}%)", $"Downloading update ({_updateService.DownloadProgress}%)"),
+                UpdateState.Applying => Loc.T("アップデートを適用して再起動中...", "Applying update and restarting..."),
+                _ => Loc.T($"新しいバージョン {update.TagName} が利用可能です", $"Version {update.TagName} is available")
             };
             UpdateBannerSub.Text = state == UpdateState.UpdateAvailable
-                ? "ワンクリックで自動ダウンロード＆再起動します"
+                ? Loc.T("ワンクリックで自動ダウンロード＆再起動します", "Download and restart with one click")
                 : _updateService.StatusMessage;
             ApplyUpdateBtn.IsEnabled = state == UpdateState.UpdateAvailable;
             ApplyUpdateBtn.Content = state == UpdateState.Downloading
                 ? $"{_updateService.DownloadProgress}%"
                 : state == UpdateState.Applying
-                    ? "適用中..."
-                    : "今すぐ更新";
+                    ? Loc.T("適用中...", "Applying...")
+                    : Loc.T("今すぐ更新", "Update now");
         }
 
-        SettingsUpdateStatusText.Text = string.IsNullOrWhiteSpace(_updateService.StatusMessage)
-            ? "GitHub Releases から最新を確認"
-            : _updateService.StatusMessage;
+        SettingsUpdateStatusText.Text = state switch
+        {
+            UpdateState.UpToDate => Loc.T($"最新版です ({_updateService.CurrentVersionText})", $"Up to date ({_updateService.CurrentVersionText})"),
+            UpdateState.UpdateAvailable when update != null => Loc.T($"新しいバージョン {update.TagName} が利用可能です", $"Version {update.TagName} is available"),
+            UpdateState.Idle => Loc.T("GitHub Releases から最新を確認", "Check GitHub Releases for updates"),
+            _ => string.IsNullOrWhiteSpace(_updateService.StatusMessage)
+                ? Loc.T("GitHub Releases から最新を確認", "Check GitHub Releases for updates")
+                : _updateService.StatusMessage
+        };
 
         CheckUpdateBtn.IsEnabled = state != UpdateState.Checking &&
                                    state != UpdateState.Downloading &&
                                    state != UpdateState.Applying;
 
-        CheckUpdateBtn.Content = state == UpdateState.UpdateAvailable ? "今すぐ更新" : "更新を確認";
+        CheckUpdateBtn.Content = state == UpdateState.UpdateAvailable
+            ? Loc.T("今すぐ更新", "Update now")
+            : Loc.T("更新を確認", "Check");
     }
 
     private void UpdateRefreshSpinner(bool spinning)
@@ -241,9 +288,8 @@ public partial class UsagePopupWindow : Window
     {
         _inSettingsMode = showSettings;
         OverviewScrollViewer.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
-        SettingsPanel.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
-        HeaderTitleText.Text = showSettings ? "設定" : "AI 使用量モニター";
-        HeaderSubtitleText.Text = showSettings ? $"AI Usage Monitor {_updateService.CurrentVersionText}" : "5時間枠 / 7日間枠";
+        SettingsScrollViewer.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+        ApplyLocalization();
 
         if (showSettings)
         {
@@ -255,6 +301,10 @@ public partial class UsagePopupWindow : Window
     {
         _isLoadingSettingsUi = true;
         var s = _settingsService.Current;
+
+        LangAutoRadio.IsChecked = s.Language == "auto";
+        LangJaRadio.IsChecked = s.Language == "ja";
+        LangEnRadio.IsChecked = s.Language == "en";
 
         ShowClaudeToggle.IsChecked = s.ShowClaude;
         ShowAgyGeminiToggle.IsChecked = s.ShowAntigravityGemini;
@@ -275,6 +325,18 @@ public partial class UsagePopupWindow : Window
         AutoUpdateToggle.IsChecked = s.AutoCheckUpdates;
 
         _isLoadingSettingsUi = false;
+    }
+
+    private void LanguageRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingSettingsUi) return;
+
+        var lang = sender == LangJaRadio ? "ja"
+                 : sender == LangEnRadio ? "en"
+                 : "auto";
+
+        _settingsService.Current.Language = lang;
+        _settingsService.Save();
     }
 
     private void IntervalRadio_Checked(object sender, RoutedEventArgs e)

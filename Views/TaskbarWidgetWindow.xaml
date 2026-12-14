@@ -36,13 +36,13 @@
 
         <Border.ContextMenu>
             <ContextMenu x:Name="WidgetContextMenu">
-                <MenuItem Header="詳細パネルを開く" Click="MenuOpenPopup_Click" />
-                <MenuItem Header="今すぐ更新" Click="MenuRefresh_Click" />
+                <MenuItem x:Name="MenuOpenPopup" Header="詳細パネルを開く" Click="MenuOpenPopup_Click" />
+                <MenuItem x:Name="MenuRefresh" Header="今すぐ更新" Click="MenuRefresh_Click" />
                 <Separator />
-                <MenuItem Header="設定" Click="MenuSettings_Click" />
-                <MenuItem Header="タスクバー表示を隠す" Click="MenuHideWidget_Click" />
+                <MenuItem x:Name="MenuSettings" Header="設定" Click="MenuSettings_Click" />
+                <MenuItem x:Name="MenuHideWidget" Header="タスクバー表示を隠す" Click="MenuHideWidget_Click" />
                 <Separator />
-                <MenuItem Header="終了" Click="MenuExit_Click" />
+                <MenuItem x:Name="MenuExit" Header="終了" Click="MenuExit_Click" />
             </ContextMenu>
         </Border.ContextMenu>
 

@@ -60,8 +60,23 @@ public partial class App : System.Windows.Application
         });
         _trayIconService.ExitRequested += () => Dispatcher.Invoke(ShutdownApp);
 
-        // Update tray tooltip whenever usage refreshes
+        // Update tray tooltip & localized menu whenever usage/settings change
         _coordinator.StateChanged += () => Dispatcher.BeginInvoke(UpdateTrayTooltip);
+        _settingsService.SettingsChanged += _ => Dispatcher.BeginInvoke(() =>
+        {
+            _trayIconService.ApplyLocalization();
+            UpdateTrayTooltip();
+        });
+
+        // Support optional --lang=en / --lang=ja override for preview/testing
+        for (int i = 0; i < e.Args.Length; i++)
+        {
+            if (e.Args[i].Equals("--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
+            {
+                Loc.LanguageSetting = e.Args[i + 1];
+                _trayIconService.ApplyLocalization();
+            }
+        }
 
         if (_settingsService.Current.ShowTaskbarWidget)
         {
@@ -135,7 +150,7 @@ public partial class App : System.Windows.Application
             parts.Add(cx.HasData ? $"CX {cx.FiveHour?.DisplayPercent ?? 0}/{cx.SevenDay?.DisplayPercent ?? 0}%" : "CX --");
         }
 
-        _trayIconService.UpdateTooltip(parts.Count > 0 ? string.Join(" | ", parts) : "AI 使用量モニター");
+        _trayIconService.UpdateTooltip(parts.Count > 0 ? string.Join(" | ", parts) : Loc.AppTitle);
     }
 
     private void ShutdownApp()

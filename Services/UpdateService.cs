@@ -112,7 +112,7 @@ public sealed class UpdateService : IDisposable
         try
         {
             State = UpdateState.Checking;
-            StatusMessage = "アップデートを確認中...";
+            StatusMessage = Loc.T("アップデートを確認中...", "Checking for updates...");
             StateChanged?.Invoke();
 
             using var res = await _httpClient.GetAsync(LatestReleaseApiUrl, ct);
@@ -122,8 +122,8 @@ public sealed class UpdateService : IDisposable
                 {
                     State = UpdateState.Error;
                     StatusMessage = res.StatusCode == System.Net.HttpStatusCode.NotFound
-                        ? "公開リリースがまだありません"
-                        : $"確認に失敗しました (HTTP {(int)res.StatusCode})";
+                        ? Loc.T("公開リリースがまだありません", "No published releases yet")
+                        : Loc.T($"確認に失敗しました (HTTP {(int)res.StatusCode})", $"Check failed (HTTP {(int)res.StatusCode})");
                 }
                 else
                 {
@@ -145,7 +145,7 @@ public sealed class UpdateService : IDisposable
             if (!TryParseTagVersion(tagName, out var latestVersion))
             {
                 State = manual ? UpdateState.UpToDate : UpdateState.Idle;
-                StatusMessage = manual ? $"最新版です ({CurrentVersionText})" : string.Empty;
+                StatusMessage = manual ? Loc.T($"最新版です ({CurrentVersionText})", $"Up to date ({CurrentVersionText})") : string.Empty;
                 StateChanged?.Invoke();
                 return;
             }
@@ -154,7 +154,7 @@ public sealed class UpdateService : IDisposable
             {
                 AvailableUpdate = null;
                 State = UpdateState.UpToDate;
-                StatusMessage = $"最新版です ({CurrentVersionText})";
+                StatusMessage = Loc.T($"最新版です ({CurrentVersionText})", $"Up to date ({CurrentVersionText})");
                 StateChanged?.Invoke();
                 return;
             }
@@ -206,7 +206,7 @@ public sealed class UpdateService : IDisposable
             };
 
             State = UpdateState.UpdateAvailable;
-            StatusMessage = $"新しいバージョン {tagName} が利用可能です";
+            StatusMessage = Loc.T($"新しいバージョン {tagName} が利用可能です", $"Version {tagName} is available");
             StateChanged?.Invoke();
         }
         catch (OperationCanceledException)
@@ -218,7 +218,7 @@ public sealed class UpdateService : IDisposable
             if (manual)
             {
                 State = UpdateState.Error;
-                StatusMessage = "アップデートの確認に失敗しました";
+                StatusMessage = Loc.T("アップデートの確認に失敗しました", "Failed to check for updates");
             }
             else
             {
@@ -254,14 +254,14 @@ public sealed class UpdateService : IDisposable
             if (string.IsNullOrWhiteSpace(currentExePath) || !File.Exists(currentExePath))
             {
                 State = UpdateState.Error;
-                StatusMessage = "実行ファイルのパスを特定できませんでした";
+                StatusMessage = Loc.T("実行ファイルのパスを特定できませんでした", "Could not locate executable path");
                 StateChanged?.Invoke();
                 return false;
             }
 
             State = UpdateState.Downloading;
             DownloadProgress = 0;
-            StatusMessage = $"{AvailableUpdate.TagName} をダウンロード中...";
+            StatusMessage = Loc.T($"{AvailableUpdate.TagName} をダウンロード中...", $"Downloading {AvailableUpdate.TagName}...");
             StateChanged?.Invoke();
 
             var stagingDir = Path.Combine(Path.GetTempPath(), "AiUsageMonitor_Update");
@@ -299,7 +299,7 @@ public sealed class UpdateService : IDisposable
                         {
                             lastReportedPct = pct;
                             DownloadProgress = pct;
-                            StatusMessage = $"ダウンロード中... {pct}%";
+                            StatusMessage = Loc.T($"ダウンロード中... {pct}%", $"Downloading... {pct}%");
                             StateChanged?.Invoke();
                         }
                     }
@@ -322,13 +322,13 @@ public sealed class UpdateService : IDisposable
             if (string.IsNullOrWhiteSpace(newExePath) || !IsValidPeExecutable(newExePath))
             {
                 State = UpdateState.Error;
-                StatusMessage = "ダウンロードした更新ファイルの検証に失敗しました";
+                StatusMessage = Loc.T("ダウンロードした更新ファイルの検証に失敗しました", "Update verification failed");
                 StateChanged?.Invoke();
                 return false;
             }
 
             State = UpdateState.Applying;
-            StatusMessage = "アップデートを適用して再起動しています...";
+            StatusMessage = Loc.T("アップデートを適用して再起動しています...", "Applying update and restarting...");
             StateChanged?.Invoke();
 
             var scriptPath = Path.Combine(stagingDir, "apply_update.cmd");
@@ -372,7 +372,7 @@ public sealed class UpdateService : IDisposable
         catch (Exception)
         {
             State = UpdateState.Error;
-            StatusMessage = "アップデートの適用に失敗しました";
+            StatusMessage = Loc.T("アップデートの適用に失敗しました", "Failed to apply update");
             StateChanged?.Invoke();
             return false;
         }
