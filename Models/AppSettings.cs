@@ -1,0 +1,14 @@
+namespace AiUsageMonitor.Models;
+
+public sealed class AppSettings
+{
+    public int RefreshIntervalMinutes { get; set; } = 3;
+    public int TaskbarOffsetX { get; set; } = -36;
+    public bool ShowClaude { get; set; } = true;
+    public bool ShowAntigravity { get; set; } = true;
+    public bool ShowTaskbarWidget { get; set; } = true;
+    public bool HideOnFullscreen { get; set; } = true;
+    public bool LaunchAtStartup { get; set; } = false;
+    public bool ShowBreakdown { get; set; } = true;
+    public bool AutoCheckUpdates { get; set; } = true;
+}

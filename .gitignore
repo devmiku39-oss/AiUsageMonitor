@@ -1,0 +1,26 @@
+# Build outputs
+bin/
+obj/
+publish/
+release/
+*.user
+*.suo
+*.cache
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+
+# OS & temporary files
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.bak
+
+# Local secrets / credentials (never commit)
+.env
+.env.*
+*.credentials.json
+settings.json

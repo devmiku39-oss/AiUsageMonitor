@@ -1,0 +1,132 @@
+using System;
+using System.Threading;
+using System.Windows;
+using AiUsageMonitor.Services;
+using AiUsageMonitor.Views;
+
+namespace AiUsageMonitor;
+
+public partial class App : System.Windows.Application
+{
+    private Mutex? _singleInstanceMutex;
+    private SettingsService? _settingsService;
+    private UsageCoordinator? _coordinator;
+    private UpdateService? _updateService;
+    private TrayIconService? _trayIconService;
+    private TaskbarWidgetWindow? _taskbarWidget;
+    private UsagePopupWindow? _popupWindow;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _singleInstanceMutex = new Mutex(true, @"Local\AiUsageMonitor_SingleInstance_v1", out var createdNew);
+        if (!createdNew)
+        {
+            Shutdown();
+            return;
+        }
+
+        _settingsService = new SettingsService();
+        _coordinator = new UsageCoordinator(_settingsService);
+        _updateService = new UpdateService(_settingsService);
+        _trayIconService = new TrayIconService();
+
+        _taskbarWidget = new TaskbarWidgetWindow(_settingsService, _coordinator);
+        _popupWindow = new UsagePopupWindow(_settingsService, _coordinator, _updateService);
+
+        // Wire taskbar widget events
+        _taskbarWidget.WidgetClicked += () => TogglePopup(openSettings: false);
+        _taskbarWidget.SettingsRequested += () => ShowPopup(openSettings: true);
+        _taskbarWidget.RefreshRequested += async () => await _coordinator.RefreshAsync(force: true);
+        _taskbarWidget.ExitRequested += ShutdownApp;
+
+        // Wire popup events
+        _popupWindow.ExitRequested += ShutdownApp;
+
+        // Wire tray icon events
+        _trayIconService.TogglePopupRequested += () => Dispatcher.Invoke(() => TogglePopup(openSettings: false));
+        _trayIconService.OpenSettingsRequested += () => Dispatcher.Invoke(() => ShowPopup(openSettings: true));
+        _trayIconService.RefreshRequested += () => Dispatcher.Invoke(async () => await _coordinator.RefreshAsync(force: true));
+        _trayIconService.CheckUpdatesRequested += () => Dispatcher.Invoke(async () =>
+        {
+            ShowPopup(openSettings: true);
+            await _updateService.CheckForUpdatesAsync(manual: true);
+        });
+        _trayIconService.ToggleWidgetRequested += () => Dispatcher.Invoke(() =>
+        {
+            _settingsService.Current.ShowTaskbarWidget = !_settingsService.Current.ShowTaskbarWidget;
+            _settingsService.Save();
+        });
+        _trayIconService.ExitRequested += () => Dispatcher.Invoke(ShutdownApp);
+
+        // Update tray tooltip whenever usage refreshes
+        _coordinator.StateChanged += () => Dispatcher.BeginInvoke(UpdateTrayTooltip);
+
+        if (_settingsService.Current.ShowTaskbarWidget)
+        {
+            _taskbarWidget.Show();
+        }
+
+        _coordinator.Start();
+        _updateService.Start();
+
+        // Support optional --show-popup launch flag for quick testing / verification
+        foreach (var arg in e.Args)
+        {
+            if (string.Equals(arg, "--show-popup", StringComparison.OrdinalIgnoreCase))
+            {
+                Dispatcher.BeginInvoke(new Action(() => ShowPopup(openSettings: false)),
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                break;
+            }
+        }
+    }
+
+    private void TogglePopup(bool openSettings)
+    {
+        if (_popupWindow == null) return;
+
+        if (_popupWindow.IsVisible || _popupWindow.WasJustDeactivated)
+        {
+            _popupWindow.Hide();
+            return;
+        }
+
+        ShowPopup(openSettings);
+    }
+
+    private void ShowPopup(bool openSettings)
+    {
+        if (_popupWindow == null) return;
+
+        Rect? anchor = (_taskbarWidget != null && _taskbarWidget.IsVisible)
+            ? _taskbarWidget.GetScreenAnchorRectDip()
+            : null;
+
+        _popupWindow.ShowAnchoredAbove(anchor, openSettings);
+    }
+
+    private void UpdateTrayTooltip()
+    {
+        if (_trayIconService == null || _coordinator == null) return;
+
+        var c = _coordinator.ClaudeUsage;
+        var a = _coordinator.AntigravityUsage;
+        var cText = c.HasData ? $"Claude {c.FiveHour?.DisplayPercent ?? 0}%/{c.SevenDay?.DisplayPercent ?? 0}%" : "Claude --";
+        var aText = a.HasData ? $"AGY {a.FiveHour?.DisplayPercent ?? 0}%/{a.SevenDay?.DisplayPercent ?? 0}%" : "AGY --";
+        _trayIconService.UpdateTooltip($"{cText} | {aText}");
+    }
+
+    private void ShutdownApp()
+    {
+        _popupWindow?.Close();
+        _taskbarWidget?.Close();
+        _trayIconService?.Dispose();
+        _updateService?.Dispose();
+        _coordinator?.Dispose();
+        _singleInstanceMutex?.ReleaseMutex();
+        _singleInstanceMutex?.Dispose();
+        Shutdown();
+    }
+}

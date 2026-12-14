@@ -1,0 +1,292 @@
+using System;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using AiUsageMonitor.Models;
+using AiUsageMonitor.Native;
+using AiUsageMonitor.Services;
+
+namespace AiUsageMonitor.Views;
+
+public partial class TaskbarWidgetWindow : Window
+{
+    private readonly SettingsService _settingsService;
+    private readonly UsageCoordinator _coordinator;
+    private readonly DispatcherTimer _dockTimer;
+    private IntPtr _hwnd;
+    private bool _isHiddenByFullscreen;
+
+    public event Action? WidgetClicked;
+    public event Action? SettingsRequested;
+    public event Action? RefreshRequested;
+    public event Action? ExitRequested;
+
+    public TaskbarWidgetWindow(SettingsService settingsService, UsageCoordinator coordinator)
+    {
+        InitializeComponent();
+        _settingsService = settingsService;
+        _coordinator = coordinator;
+
+        SourceInitialized += OnSourceInitialized;
+        Loaded += (_, _) =>
+        {
+            UpdateUsageDisplay();
+            PositionOnTaskbar();
+        };
+        SizeChanged += (_, _) => PositionOnTaskbar();
+
+        _coordinator.StateChanged += () => Dispatcher.BeginInvoke(UpdateUsageDisplay);
+        _settingsService.SettingsChanged += _ => Dispatcher.BeginInvoke(() =>
+        {
+            UpdateVisibilityAndLayout();
+            PositionOnTaskbar();
+        });
+
+        _dockTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(500)
+        };
+        _dockTimer.Tick += (_, _) => MaintainTaskbarDock();
+        _dockTimer.Start();
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        _hwnd = new WindowInteropHelper(this).Handle;
+        Win32Interop.ApplyToolWindowNoActivate(_hwnd);
+        PositionOnTaskbar();
+    }
+
+    public Rect GetScreenAnchorRectDip()
+    {
+        return new Rect(Left, Top, ActualWidth, ActualHeight);
+    }
+
+    public void UpdateUsageDisplay()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var settings = _settingsService.Current;
+
+        ClaudePanel.Visibility = settings.ShowClaude ? Visibility.Visible : Visibility.Collapsed;
+        AntigravityPanel.Visibility = settings.ShowAntigravity ? Visibility.Visible : Visibility.Collapsed;
+        ClaudePanel.Margin = settings.ShowAntigravity ? new Thickness(0, 0, 14, 0) : new Thickness(0);
+
+        // Claude
+        var claude = _coordinator.ClaudeUsage;
+        ApplyProviderToRing(claude, now, ClaudeRing, ClaudeFiveText, ClaudeSevenText);
+
+        // Antigravity
+        var agy = _coordinator.AntigravityUsage;
+        ApplyProviderToRing(agy, now, AntigravityRing, AntigravityFiveText, AntigravitySevenText);
+
+        UpdateVisibilityAndLayout();
+    }
+
+    private static void ApplyProviderToRing(
+        ProviderUsage usage,
+        DateTimeOffset now,
+        Controls.DualRingControl ring,
+        System.Windows.Controls.TextBlock fiveText,
+        System.Windows.Controls.TextBlock sevenText)
+    {
+        ring.HasData = usage.HasData;
+
+        if (usage.HasData)
+        {
+            if (usage.FiveHour != null)
+            {
+                var m5 = PaceCalculator.Calculate(usage.FiveHour, now);
+                ring.OuterPercent = usage.FiveHour.EffectivePercent;
+                ring.OuterPaceFraction = usage.FiveHour.ResetsAt.HasValue ? m5.ElapsedFraction : null;
+                ring.OuterLevel = m5.Level;
+                fiveText.Text = $"{usage.FiveHour.DisplayPercent}%";
+                fiveText.Foreground = GetPercentTextBrush(usage.FiveHour.EffectivePercent, m5.Level, isPrimary: true);
+            }
+            else
+            {
+                ring.OuterPercent = 0;
+                ring.OuterPaceFraction = null;
+                fiveText.Text = "--%";
+                fiveText.Foreground = new SolidColorBrush(Color.FromRgb(159, 168, 186));
+            }
+
+            if (usage.SevenDay != null)
+            {
+                var m7 = PaceCalculator.Calculate(usage.SevenDay, now);
+                ring.InnerPercent = usage.SevenDay.EffectivePercent;
+                ring.InnerPaceFraction = usage.SevenDay.ResetsAt.HasValue ? m7.ElapsedFraction : null;
+                ring.InnerLevel = m7.Level;
+                sevenText.Text = $"{usage.SevenDay.DisplayPercent}%";
+                sevenText.Foreground = GetPercentTextBrush(usage.SevenDay.EffectivePercent, m7.Level, isPrimary: false);
+            }
+            else
+            {
+                ring.InnerPercent = 0;
+                ring.InnerPaceFraction = null;
+                sevenText.Text = "--%";
+                sevenText.Foreground = new SolidColorBrush(Color.FromRgb(133, 144, 163));
+            }
+        }
+        else
+        {
+            ring.OuterPercent = 0;
+            ring.InnerPercent = 0;
+            ring.OuterPaceFraction = null;
+            ring.InnerPaceFraction = null;
+            ring.OuterLevel = PaceLevel.Unknown;
+            ring.InnerLevel = PaceLevel.Unknown;
+            fiveText.Text = "--%";
+            sevenText.Text = "--%";
+            fiveText.Foreground = new SolidColorBrush(Color.FromRgb(155, 163, 180));
+            sevenText.Foreground = new SolidColorBrush(Color.FromRgb(135, 143, 160));
+        }
+    }
+
+    private static Brush GetPercentTextBrush(double percent, PaceLevel level, bool isPrimary)
+    {
+        if (percent >= 92 || level == PaceLevel.Critical)
+            return new SolidColorBrush(Color.FromRgb(255, 168, 164));
+        if (percent >= 82 || level == PaceLevel.High)
+            return new SolidColorBrush(Color.FromRgb(255, 212, 168));
+        return isPrimary
+            ? new SolidColorBrush(Color.FromRgb(246, 248, 252))
+            : new SolidColorBrush(Color.FromRgb(220, 226, 236));
+    }
+
+    private void UpdateVisibilityAndLayout()
+    {
+        var s = _settingsService.Current;
+        var shouldShow = s.ShowTaskbarWidget && (s.ShowClaude || s.ShowAntigravity) && !_isHiddenByFullscreen;
+
+        if (shouldShow)
+        {
+            if (Visibility != Visibility.Visible)
+            {
+                Show();
+                PositionOnTaskbar();
+            }
+        }
+        else
+        {
+            if (Visibility == Visibility.Visible)
+            {
+                Hide();
+            }
+        }
+    }
+
+    private void MaintainTaskbarDock()
+    {
+        var settings = _settingsService.Current;
+        if (!settings.ShowTaskbarWidget || (!settings.ShowClaude && !settings.ShowAntigravity))
+        {
+            if (Visibility == Visibility.Visible) Hide();
+            return;
+        }
+
+        if (!Win32Interop.TryGetTaskbarMetrics(out _, out _, out var taskbarVisible))
+            return;
+
+        var hideForFullscreen = settings.HideOnFullscreen && Win32Interop.IsFullscreenAppActiveOnPrimaryMonitor();
+        _isHiddenByFullscreen = !taskbarVisible || hideForFullscreen;
+
+        if (_isHiddenByFullscreen)
+        {
+            if (Visibility == Visibility.Visible) Hide();
+            return;
+        }
+
+        if (Visibility != Visibility.Visible)
+        {
+            Show();
+        }
+
+        PositionOnTaskbar();
+
+        if (_hwnd != IntPtr.Zero)
+        {
+            Win32Interop.EnsureTopMostNoActivate(_hwnd);
+        }
+    }
+
+    public void PositionOnTaskbar()
+    {
+        if (!Win32Interop.TryGetTaskbarMetrics(out var tbRect, out var notifyRect, out var isVisible) || !isVisible)
+            return;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var scaleX = dpi.DpiScaleX <= 0 ? 1.0 : dpi.DpiScaleX;
+        var scaleY = dpi.DpiScaleY <= 0 ? 1.0 : dpi.DpiScaleY;
+
+        var tbTopDip = tbRect.Top / scaleY;
+        var tbHeightDip = tbRect.Height / scaleY;
+        var notifyLeftDip = notifyRect.Left / scaleX;
+
+        var widgetHeight = Math.Max(36, Math.Min(44, tbHeightDip - 4));
+        if (Math.Abs(Height - widgetHeight) > 0.5)
+            Height = widgetHeight;
+
+        var widthDip = ActualWidth > 10 ? ActualWidth : 168;
+        var targetLeft = notifyLeftDip - widthDip + _settingsService.Current.TaskbarOffsetX;
+        var targetTop = tbTopDip + (tbHeightDip - Height) / 2.0;
+
+        // Clamp within taskbar horizontal bounds
+        var minLeft = tbRect.Left / scaleX + 8;
+        var maxLeft = tbRect.Right / scaleX - widthDip - 8;
+        targetLeft = Math.Clamp(targetLeft, minLeft, Math.Max(minLeft, maxLeft));
+
+        if (Math.Abs(Left - targetLeft) > 0.5) Left = targetLeft;
+        if (Math.Abs(Top - targetTop) > 0.5) Top = targetTop;
+    }
+
+    private void RootPill_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        AnimateBackground(Color.FromArgb(30, 255, 255, 255));
+    }
+
+    private void RootPill_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        AnimateBackground(Color.FromArgb(1, 0, 0, 0));
+    }
+
+    private void AnimateBackground(Color toColor)
+    {
+        var current = (RootPill.Background as SolidColorBrush)?.Color ?? Color.FromArgb(1, 0, 0, 0);
+        var brush = new SolidColorBrush(current);
+        RootPill.Background = brush;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(toColor, TimeSpan.FromMilliseconds(140)));
+    }
+
+    private void RootPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        WidgetClicked?.Invoke();
+    }
+
+    private void RootPill_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (RootPill.ContextMenu != null)
+        {
+            RootPill.ContextMenu.PlacementTarget = RootPill;
+            RootPill.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private void MenuOpenPopup_Click(object sender, RoutedEventArgs e) => WidgetClicked?.Invoke();
+    private void MenuRefresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
+    private void MenuSettings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+    private void MenuHideWidget_Click(object sender, RoutedEventArgs e)
+    {
+        _settingsService.Current.ShowTaskbarWidget = false;
+        _settingsService.Save();
+    }
+    private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _dockTimer.Stop();
+        base.OnClosed(e);
+    }
+}
