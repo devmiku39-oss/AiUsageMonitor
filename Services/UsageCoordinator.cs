@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -17,6 +18,9 @@ public sealed class UsageCoordinator : IDisposable
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
     private readonly CancellationTokenSource _cts = new();
+    private FileSystemWatcher? _claudeCredWatcher;
+    private System.Threading.Timer? _claudeCredDebounceTimer;
+    private bool _disposed;
 
     public ProviderUsage ClaudeUsage { get; private set; } = new()
     {
@@ -71,6 +75,7 @@ public sealed class UsageCoordinator : IDisposable
 
     public void Start()
     {
+        StartClaudeCredentialsWatcher();
         _pollTimer.Start();
         _ = RefreshAsync(force: true);
     }
@@ -78,6 +83,10 @@ public sealed class UsageCoordinator : IDisposable
     private void OnSettingsChanged(AppSettings settings)
     {
         _pollTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(settings.RefreshIntervalSeconds, AppSettings.MinRefreshSeconds, AppSettings.MaxRefreshSeconds));
+        if (settings.ShowClaude)
+        {
+            StartClaudeCredentialsWatcher();
+        }
         StateChanged?.Invoke();
 
         // If a newly enabled provider has never been fetched yet, fetch right away
@@ -162,8 +171,105 @@ public sealed class UsageCoordinator : IDisposable
         }
     }
 
+    private void StartClaudeCredentialsWatcher()
+    {
+        if (_disposed || _claudeCredWatcher != null || !_settingsService.Current.ShowClaude)
+            return;
+
+        try
+        {
+            var credDir = Path.GetDirectoryName(ClaudeUsageService.GetCredentialsPath());
+            if (string.IsNullOrWhiteSpace(credDir) || !Directory.Exists(credDir))
+                return;
+
+            _claudeCredDebounceTimer ??= new System.Threading.Timer(
+                _ => _ = RefreshClaudeOnlyAsync(),
+                null,
+                Timeout.Infinite,
+                Timeout.Infinite);
+
+            var watcher = new FileSystemWatcher(credDir, ".credentials.json")
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.FileName | NotifyFilters.Size
+            };
+
+            watcher.Changed += (_, _) => ScheduleClaudeCredentialRefresh();
+            watcher.Created += (_, _) => ScheduleClaudeCredentialRefresh();
+            watcher.Renamed += (_, e) =>
+            {
+                if (string.Equals(e.Name, ".credentials.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    ScheduleClaudeCredentialRefresh();
+                }
+            };
+            watcher.Error += (_, _) =>
+            {
+                // Ignore transient watcher buffer overflows; periodic polling still runs
+            };
+
+            watcher.EnableRaisingEvents = true;
+            _claudeCredWatcher = watcher;
+        }
+        catch
+        {
+            // Ignore filesystem watcher setup issues
+        }
+    }
+
+    private void ScheduleClaudeCredentialRefresh()
+    {
+        if (_disposed || !_settingsService.Current.ShowClaude)
+            return;
+
+        try
+        {
+            _claudeCredDebounceTimer?.Change(1500, Timeout.Infinite);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Shutting down
+        }
+    }
+
+    private async Task RefreshClaudeOnlyAsync()
+    {
+        if (_disposed || !_settingsService.Current.ShowClaude)
+            return;
+
+        var lockAcquired = false;
+        try
+        {
+            var ct = _cts.Token;
+            lockAcquired = await _refreshLock.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            if (!lockAcquired) return;
+
+            var res = await _claudeService.FetchAsync(force: true, ct);
+            ClaudeUsage = res;
+            LastUpdated = DateTimeOffset.UtcNow;
+            StateChanged?.Invoke();
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Claude credentials watcher refresh error: {ex}");
+        }
+        finally
+        {
+            if (lockAcquired)
+            {
+                _refreshLock.Release();
+            }
+        }
+    }
+
     public void Dispose()
     {
+        _disposed = true;
+        try { _claudeCredDebounceTimer?.Dispose(); } catch { }
+        try { _claudeCredWatcher?.Dispose(); } catch { }
         _pollTimer.Stop();
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _cts.Cancel();

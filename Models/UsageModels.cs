@@ -17,6 +17,7 @@ public enum ProviderAvailability
     Available,
     NotInstalled,
     NotAuthenticated,
+    TokenExpired,
     RateLimited,
     Error
 }
@@ -73,6 +74,7 @@ public sealed class ProviderUsage
     public List<ModelGroupQuota> ModelGroups { get; init; } = new();
     public List<BreakdownItem> WeeklyBreakdown { get; init; } = new();
     public DateTimeOffset? LastUpdated { get; init; }
+    public bool IsStaleTokenExpired { get; init; }
 
     public bool HasData => Availability == ProviderAvailability.Available && (FiveHour != null || SevenDay != null);
 }

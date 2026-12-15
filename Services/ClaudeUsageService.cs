@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +15,14 @@ namespace AiUsageMonitor.Services;
 public sealed class ClaudeUsageService : IDisposable
 {
     private const string UsageEndpoint = "https://api.anthropic.com/api/oauth/usage";
+
+    private sealed record CredentialsSnapshot(
+        string? AccessToken,
+        string? RefreshToken,
+        DateTimeOffset? ExpiresAt,
+        DateTimeOffset? RefreshExpiresAt,
+        string? PlanLabel,
+        bool HasOAuthSection);
 
     private readonly HttpClient _httpClient;
     private DateTimeOffset _rateLimitedUntil = DateTimeOffset.MinValue;
@@ -36,11 +45,7 @@ public sealed class ClaudeUsageService : IDisposable
             return _lastGoodUsage;
         }
 
-        var credPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".claude",
-            ".credentials.json");
-
+        var credPath = GetCredentialsPath();
         if (!File.Exists(credPath))
         {
             return new ProviderUsage
@@ -53,32 +58,22 @@ public sealed class ClaudeUsageService : IDisposable
             };
         }
 
-        string? accessToken;
-        string? planLabel;
-
+        CredentialsSnapshot creds;
         try
         {
-            var raw = await File.ReadAllTextAsync(credPath, ct);
-            using var doc = JsonDocument.Parse(raw);
-
-            if (!doc.RootElement.TryGetProperty("claudeAiOauth", out var oauth))
-            {
-                return new ProviderUsage
-                {
-                    Kind = ProviderKind.Claude,
-                    DisplayName = "Claude Code",
-                    Availability = ProviderAvailability.NotAuthenticated,
-                    StatusMessage = "Claude Code に未ログインです",
-                    DetailHint = "ターミナルで `claude` を起動してログインしてください。"
-                };
-            }
-
-            accessToken = oauth.TryGetProperty("accessToken", out var tokProp) ? tokProp.GetString() : null;
-            var subType = oauth.TryGetProperty("subscriptionType", out var subProp) ? subProp.GetString() : null;
-            planLabel = FormatPlanLabel(subType);
+            creds = await TryReadCredentialsAsync(credPath, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
+            if (_lastGoodUsage != null)
+            {
+                return BuildCachedUsage(_lastGoodUsage, "通信エラーのため前回値を表示中", isTokenExpired: false);
+            }
+
             return new ProviderUsage
             {
                 Kind = ProviderKind.Claude,
@@ -89,137 +84,68 @@ public sealed class ClaudeUsageService : IDisposable
             };
         }
 
-        if (string.IsNullOrWhiteSpace(accessToken))
+        if (!creds.HasOAuthSection || string.IsNullOrWhiteSpace(creds.AccessToken))
         {
             return new ProviderUsage
             {
                 Kind = ProviderKind.Claude,
                 DisplayName = "Claude Code",
-                PlanLabel = planLabel,
+                PlanLabel = creds.PlanLabel,
                 Availability = ProviderAvailability.NotAuthenticated,
-                StatusMessage = "アクセストークンがありません",
-                DetailHint = "Claude Code で再ログインしてください。"
+                StatusMessage = "Claude Code に未ログインです",
+                DetailHint = "ターミナルで `claude` を起動してログインしてください。"
             };
+        }
+
+        var hasValidRefresh = HasValidRefreshToken(creds, now);
+        var isAccessExpired = creds.ExpiresAt.HasValue && creds.ExpiresAt.Value <= now.AddSeconds(5);
+
+        if (isAccessExpired)
+        {
+            return BuildTokenExpiredOrUnauth(creds.PlanLabel, hasValidRefresh);
         }
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, UsageEndpoint);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            req.Headers.TryAddWithoutValidation("anthropic-beta", "oauth-2025-04-20");
-            req.Headers.TryAddWithoutValidation("User-Agent", "claude-code/2.1.346");
-            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-            using var res = await _httpClient.SendAsync(req, ct);
-
-            if (res.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                var retryAfter = res.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(5);
-                if (retryAfter < TimeSpan.FromMinutes(1)) retryAfter = TimeSpan.FromMinutes(2);
-                _rateLimitedUntil = DateTimeOffset.UtcNow + retryAfter;
-
-                if (_lastGoodUsage != null)
-                {
-                    return new ProviderUsage
-                    {
-                        Kind = ProviderKind.Claude,
-                        DisplayName = "Claude Code",
-                        PlanLabel = _lastGoodUsage.PlanLabel,
-                        Availability = ProviderAvailability.Available,
-                        FiveHour = _lastGoodUsage.FiveHour,
-                        SevenDay = _lastGoodUsage.SevenDay,
-                        WeeklyBreakdown = _lastGoodUsage.WeeklyBreakdown,
-                        LastUpdated = _lastGoodUsage.LastUpdated,
-                        StatusMessage = "API取得制限中のためキャッシュを表示中"
-                    };
-                }
-
-                return new ProviderUsage
-                {
-                    Kind = ProviderKind.Claude,
-                    DisplayName = "Claude Code",
-                    PlanLabel = planLabel,
-                    Availability = ProviderAvailability.RateLimited,
-                    StatusMessage = "一時的にレート制限中です",
-                    DetailHint = "数分後に自動で再取得します。"
-                };
-            }
+            using var res = await SendUsageRequestAsync(creds.AccessToken, ct);
 
             if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden)
             {
-                return new ProviderUsage
+                // Claude Code may have refreshed the token concurrently; re-read and retry once if changed.
+                CredentialsSnapshot? refreshed = null;
+                try
                 {
-                    Kind = ProviderKind.Claude,
-                    DisplayName = "Claude Code",
-                    PlanLabel = planLabel,
-                    Availability = ProviderAvailability.NotAuthenticated,
-                    StatusMessage = "セッションの有効期限が切れました",
-                    DetailHint = "Claude Code を開いてトークンを更新してください。"
-                };
-            }
-
-            res.EnsureSuccessStatusCode();
-
-            var body = await res.Content.ReadAsStringAsync(ct);
-            using var json = JsonDocument.Parse(body);
-            var root = json.RootElement;
-
-            var fiveHour = ParseWindow(root, "five_hour", "5時間枠", TimeSpan.FromHours(5));
-            var sevenDay = ParseWindow(root, "seven_day", "7日間（週次）", TimeSpan.FromDays(7));
-
-            // Fallback to `limits` array if top-level properties are absent
-            if ((fiveHour == null || sevenDay == null) &&
-                root.TryGetProperty("limits", out var limitsProp) &&
-                limitsProp.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in limitsProp.EnumerateArray())
-                {
-                    var group = item.TryGetProperty("group", out var g) ? g.GetString() : null;
-                    var pct = ReadDouble(item, "percent");
-                    var precise = ReadDouble(item, "percent_precise");
-                    var resetsAt = ReadDateTimeOffset(item, "resets_at");
-
-                    if (fiveHour == null && string.Equals(group, "session", StringComparison.OrdinalIgnoreCase) && pct.HasValue)
+                    if (File.Exists(credPath))
                     {
-                        fiveHour = new QuotaWindow
-                        {
-                            Label = "5時間枠",
-                            WindowDuration = TimeSpan.FromHours(5),
-                            UtilizationPercent = pct.Value,
-                            PrecisePercent = precise,
-                            ResetsAt = resetsAt
-                        };
-                    }
-                    else if (sevenDay == null && string.Equals(group, "weekly", StringComparison.OrdinalIgnoreCase) && pct.HasValue)
-                    {
-                        sevenDay = new QuotaWindow
-                        {
-                            Label = "7日間（週次）",
-                            WindowDuration = TimeSpan.FromDays(7),
-                            UtilizationPercent = pct.Value,
-                            PrecisePercent = precise,
-                            ResetsAt = resetsAt
-                        };
+                        refreshed = await TryReadCredentialsAsync(credPath, ct);
                     }
                 }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Fall back to existing snapshot on transient read failure
+                }
+
+                if (refreshed != null &&
+                    !string.IsNullOrWhiteSpace(refreshed.AccessToken) &&
+                    !string.Equals(refreshed.AccessToken, creds.AccessToken, StringComparison.Ordinal))
+                {
+                    using var retryRes = await SendUsageRequestAsync(refreshed.AccessToken, ct);
+                    if (retryRes.StatusCode != HttpStatusCode.Unauthorized &&
+                        retryRes.StatusCode != HttpStatusCode.Forbidden)
+                    {
+                        return await ProcessHttpResponseAsync(retryRes, refreshed.PlanLabel, ct);
+                    }
+                }
+
+                var evalSnap = refreshed ?? creds;
+                return BuildTokenExpiredOrUnauth(evalSnap.PlanLabel, HasValidRefreshToken(evalSnap, DateTimeOffset.UtcNow));
             }
 
-            var breakdown = ParseBreakdown(root);
-
-            var usage = new ProviderUsage
-            {
-                Kind = ProviderKind.Claude,
-                DisplayName = "Claude Code",
-                PlanLabel = planLabel,
-                Availability = ProviderAvailability.Available,
-                FiveHour = fiveHour,
-                SevenDay = sevenDay,
-                WeeklyBreakdown = breakdown,
-                LastUpdated = DateTimeOffset.UtcNow
-            };
-
-            _lastGoodUsage = usage;
-            return usage;
+            return await ProcessHttpResponseAsync(res, creds.PlanLabel, ct);
         }
         catch (OperationCanceledException)
         {
@@ -229,18 +155,54 @@ public sealed class ClaudeUsageService : IDisposable
         {
             if (_lastGoodUsage != null)
             {
-                return new ProviderUsage
-                {
-                    Kind = ProviderKind.Claude,
-                    DisplayName = "Claude Code",
-                    PlanLabel = _lastGoodUsage.PlanLabel,
-                    Availability = ProviderAvailability.Available,
-                    FiveHour = _lastGoodUsage.FiveHour,
-                    SevenDay = _lastGoodUsage.SevenDay,
-                    WeeklyBreakdown = _lastGoodUsage.WeeklyBreakdown,
-                    LastUpdated = _lastGoodUsage.LastUpdated,
-                    StatusMessage = "通信エラーのため前回値を表示中"
-                };
+                return BuildCachedUsage(_lastGoodUsage, "通信エラーのため前回値を表示中", isTokenExpired: false);
+            }
+
+            return new ProviderUsage
+            {
+                Kind = ProviderKind.Claude,
+                DisplayName = "Claude Code",
+                PlanLabel = creds.PlanLabel,
+                Availability = ProviderAvailability.Error,
+                StatusMessage = "使用量の取得に失敗しました",
+                DetailHint = ex.Message
+            };
+        }
+    }
+
+    public static string GetCredentialsPath()
+    {
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".claude",
+            ".credentials.json");
+    }
+
+    private async Task<HttpResponseMessage> SendUsageRequestAsync(string accessToken, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, UsageEndpoint);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        req.Headers.TryAddWithoutValidation("anthropic-beta", "oauth-2025-04-20");
+        req.Headers.TryAddWithoutValidation("User-Agent", "claude-code/2.1.346");
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        return await _httpClient.SendAsync(req, ct);
+    }
+
+    private async Task<ProviderUsage> ProcessHttpResponseAsync(
+        HttpResponseMessage res,
+        string? planLabel,
+        CancellationToken ct)
+    {
+        if (res.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            var retryAfter = res.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(5);
+            if (retryAfter < TimeSpan.FromMinutes(1)) retryAfter = TimeSpan.FromMinutes(2);
+            _rateLimitedUntil = DateTimeOffset.UtcNow + retryAfter;
+
+            if (_lastGoodUsage != null)
+            {
+                return BuildCachedUsage(_lastGoodUsage, "API取得制限中のためキャッシュを表示中", isTokenExpired: false);
             }
 
             return new ProviderUsage
@@ -248,11 +210,185 @@ public sealed class ClaudeUsageService : IDisposable
                 Kind = ProviderKind.Claude,
                 DisplayName = "Claude Code",
                 PlanLabel = planLabel,
-                Availability = ProviderAvailability.Error,
-                StatusMessage = "使用量の取得に失敗しました",
-                DetailHint = ex.Message
+                Availability = ProviderAvailability.RateLimited,
+                StatusMessage = "一時的にレート制限中です",
+                DetailHint = "数分後に自動で再取得します。"
             };
         }
+
+        res.EnsureSuccessStatusCode();
+
+        var body = await res.Content.ReadAsStringAsync(ct);
+        using var json = JsonDocument.Parse(body);
+        var root = json.RootElement;
+
+        var fiveHour = ParseWindow(root, "five_hour", "5時間枠", TimeSpan.FromHours(5));
+        var sevenDay = ParseWindow(root, "seven_day", "7日間（週次）", TimeSpan.FromDays(7));
+
+        // Fallback to `limits` array if top-level properties are absent
+        if ((fiveHour == null || sevenDay == null) &&
+            root.TryGetProperty("limits", out var limitsProp) &&
+            limitsProp.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in limitsProp.EnumerateArray())
+            {
+                var group = item.TryGetProperty("group", out var g) ? g.GetString() : null;
+                var pct = ReadDouble(item, "percent");
+                var precise = ReadDouble(item, "percent_precise");
+                var resetsAt = ReadDateTimeOffset(item, "resets_at");
+
+                if (fiveHour == null && string.Equals(group, "session", StringComparison.OrdinalIgnoreCase) && pct.HasValue)
+                {
+                    fiveHour = new QuotaWindow
+                    {
+                        Label = "5時間枠",
+                        WindowDuration = TimeSpan.FromHours(5),
+                        UtilizationPercent = pct.Value,
+                        PrecisePercent = precise,
+                        ResetsAt = resetsAt
+                    };
+                }
+                else if (sevenDay == null && string.Equals(group, "weekly", StringComparison.OrdinalIgnoreCase) && pct.HasValue)
+                {
+                    sevenDay = new QuotaWindow
+                    {
+                        Label = "7日間（週次）",
+                        WindowDuration = TimeSpan.FromDays(7),
+                        UtilizationPercent = pct.Value,
+                        PrecisePercent = precise,
+                        ResetsAt = resetsAt
+                    };
+                }
+            }
+        }
+
+        var breakdown = ParseBreakdown(root);
+
+        var usage = new ProviderUsage
+        {
+            Kind = ProviderKind.Claude,
+            DisplayName = "Claude Code",
+            PlanLabel = planLabel,
+            Availability = ProviderAvailability.Available,
+            FiveHour = fiveHour,
+            SevenDay = sevenDay,
+            WeeklyBreakdown = breakdown,
+            LastUpdated = DateTimeOffset.UtcNow
+        };
+
+        _lastGoodUsage = usage;
+        return usage;
+    }
+
+    private ProviderUsage BuildTokenExpiredOrUnauth(string? planLabel, bool hasValidRefresh)
+    {
+        if (hasValidRefresh)
+        {
+            if (_lastGoodUsage != null)
+            {
+                return BuildCachedUsage(_lastGoodUsage, "token_expired_cached", isTokenExpired: true);
+            }
+
+            return new ProviderUsage
+            {
+                Kind = ProviderKind.Claude,
+                DisplayName = "Claude Code",
+                PlanLabel = planLabel,
+                Availability = ProviderAvailability.TokenExpired,
+                StatusMessage = "アクセストークンの有効期限が切れました",
+                DetailHint = "ログインは有効です。Claude Code を起動すると自動復帰します。"
+            };
+        }
+
+        return new ProviderUsage
+        {
+            Kind = ProviderKind.Claude,
+            DisplayName = "Claude Code",
+            PlanLabel = planLabel,
+            Availability = ProviderAvailability.NotAuthenticated,
+            StatusMessage = "セッションの有効期限が切れました",
+            DetailHint = "Claude Code を開いてトークンを更新してください。"
+        };
+    }
+
+    private static ProviderUsage BuildCachedUsage(ProviderUsage cached, string statusMessage, bool isTokenExpired)
+    {
+        return new ProviderUsage
+        {
+            Kind = ProviderKind.Claude,
+            DisplayName = cached.DisplayName,
+            PlanLabel = cached.PlanLabel,
+            Availability = ProviderAvailability.Available,
+            FiveHour = cached.FiveHour,
+            SevenDay = cached.SevenDay,
+            WeeklyBreakdown = cached.WeeklyBreakdown,
+            LastUpdated = cached.LastUpdated,
+            StatusMessage = statusMessage,
+            IsStaleTokenExpired = isTokenExpired
+        };
+    }
+
+    private static bool HasValidRefreshToken(CredentialsSnapshot creds, DateTimeOffset now)
+    {
+        return !string.IsNullOrWhiteSpace(creds.RefreshToken) &&
+               (!creds.RefreshExpiresAt.HasValue || creds.RefreshExpiresAt.Value > now);
+    }
+
+    private static async Task<CredentialsSnapshot> TryReadCredentialsAsync(string credPath, CancellationToken ct)
+    {
+        int[] retryDelaysMs = [150, 300];
+        Exception? lastError = null;
+
+        for (int attempt = 0; attempt <= retryDelaysMs.Length; attempt++)
+        {
+            try
+            {
+                await using var fs = new FileStream(
+                    credPath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    4096,
+                    useAsync: true);
+                using var reader = new StreamReader(fs, Encoding.UTF8);
+                var raw = await reader.ReadToEndAsync(ct);
+
+                using var doc = JsonDocument.Parse(raw);
+                if (!doc.RootElement.TryGetProperty("claudeAiOauth", out var oauth) ||
+                    oauth.ValueKind != JsonValueKind.Object)
+                {
+                    return new CredentialsSnapshot(null, null, null, null, null, HasOAuthSection: false);
+                }
+
+                var accessToken = ReadString(oauth, "accessToken");
+                var refreshToken = ReadString(oauth, "refreshToken");
+                var subType = ReadString(oauth, "subscriptionType");
+                var expiresAt = ReadUnixMillis(oauth, "expiresAt");
+                var refreshExpiresAt = ReadUnixMillis(oauth, "refreshTokenExpiresAt");
+
+                return new CredentialsSnapshot(
+                    accessToken,
+                    refreshToken,
+                    expiresAt,
+                    refreshExpiresAt,
+                    FormatPlanLabel(subType),
+                    HasOAuthSection: true);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException)
+            {
+                lastError = ex;
+                if (attempt < retryDelaysMs.Length)
+                {
+                    await Task.Delay(retryDelaysMs[attempt], ct);
+                }
+            }
+        }
+
+        throw lastError ?? new IOException("Failed to read Claude credentials.");
     }
 
     private static QuotaWindow? ParseWindow(JsonElement root, string propName, string label, TimeSpan duration)
@@ -330,11 +466,32 @@ public sealed class ClaudeUsageService : IDisposable
         };
     }
 
+    private static string? ReadString(JsonElement el, string name)
+    {
+        return el.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String
+            ? prop.GetString()
+            : null;
+    }
+
     private static double? ReadDouble(JsonElement el, string name)
     {
         if (!el.TryGetProperty(name, out var prop)) return null;
         if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out var d)) return d;
         return null;
+    }
+
+    private static DateTimeOffset? ReadUnixMillis(JsonElement el, string name)
+    {
+        if (!el.TryGetProperty(name, out var prop) || prop.ValueKind != JsonValueKind.Number) return null;
+        if (!prop.TryGetInt64(out var ms) || ms <= 0) return null;
+        try
+        {
+            return DateTimeOffset.FromUnixTimeMilliseconds(ms);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static DateTimeOffset? ReadDateTimeOffset(JsonElement el, string name)

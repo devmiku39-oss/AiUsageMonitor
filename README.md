@@ -98,6 +98,8 @@ irm https://claude.ai/install.ps1 | iex
 claude
 ```
 
+> **Note:** Claude Code's OAuth access token expires every 8 hours when the CLI is idle. To avoid conflicts or token-rotation issues with Claude Code, `AiUsageMonitor` does not overwrite your credentials; instead, it distinguishes token expiry from sign-out, keeps showing the last cached reading with a notice, and auto-resumes as soon as Claude Code updates `~/.claude/.credentials.json`. Note also that Claude Code and Codex usage endpoints are unofficial and may change in the future.
+
 ### 2. Google Antigravity CLI (`agy`)
 
 Install via PowerShell, then launch `agy` to sign in with your Google account (Google AI Pro / Ultra, etc.):

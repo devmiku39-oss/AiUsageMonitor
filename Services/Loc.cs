@@ -75,6 +75,9 @@ public static class Loc
                     ProviderAvailability.NotAuthenticated => (
                         T("Claude Code のセッション確認が必要です", "Claude Code sign-in required"),
                         T("ターミナルで `claude` を開いてログイン／セッション更新してください。", "Open `claude` in your terminal to sign in or refresh your session.")),
+                    ProviderAvailability.TokenExpired => (
+                        T("アクセストークンの有効期限が切れました", "Access token expired"),
+                        T("ログインは有効です。Claude Code を起動すると自動復帰します。", "Your login is still valid. Open Claude Code to auto-resume.")),
                     ProviderAvailability.RateLimited => (
                         T("一時的にレート制限中です", "Temporarily rate limited"),
                         T("数分後に自動で再取得します。", "Will retry automatically in a few minutes.")),
@@ -127,6 +130,7 @@ public static class Loc
         ProviderAvailability.Loading => T("読込中", "Loading"),
         ProviderAvailability.NotInstalled => T("未導入", "Not installed"),
         ProviderAvailability.NotAuthenticated => T("未ログイン", "Sign in"),
+        ProviderAvailability.TokenExpired => T("トークン期限切れ", "Token expired"),
         ProviderAvailability.RateLimited => T("制限中", "Rate limited"),
         _ => T("取得不可", "Unavailable")
     };
@@ -144,6 +148,8 @@ public static class Loc
     public static string GetCacheNotice(string? rawStatus)
     {
         if (string.IsNullOrWhiteSpace(rawStatus)) return string.Empty;
+        if (rawStatus.Equals("token_expired_cached", StringComparison.Ordinal))
+            return T("※ トークン期限切れのため前回値を表示中（Claude Code 起動で自動復帰）", "* Token expired; showing cached data (open Claude Code to resume)");
         if (rawStatus.Contains("rate_limit", StringComparison.OrdinalIgnoreCase) || rawStatus.Contains("制限"))
             return T("※ API取得制限中のためキャッシュを表示中", "* Rate limited; showing cached data");
         if (rawStatus.Contains("error", StringComparison.OrdinalIgnoreCase) || rawStatus.Contains("通信"))

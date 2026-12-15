@@ -56,8 +56,15 @@ public partial class ProviderCardControl : UserControl
             DataPanel.Visibility = Visibility.Visible;
             StatusPanel.Visibility = Visibility.Collapsed;
 
-            var overall = PaceCalculator.CalculateOverallLevel(usage, now);
-            ApplyBadgeStyle(PaceCalculator.GetBadgeText(overall), overall);
+            if (usage.IsStaleTokenExpired)
+            {
+                ApplyBadgeStyle(Loc.GetAvailabilityBadge(ProviderAvailability.TokenExpired), PaceLevel.Elevated);
+            }
+            else
+            {
+                var overall = PaceCalculator.CalculateOverallLevel(usage, now);
+                ApplyBadgeStyle(PaceCalculator.GetBadgeText(overall), overall);
+            }
 
             RenderWindowRow(usage.FiveHour, isPrimary: true, showRemaining, now, FiveLabelText, FiveResetText, FiveBar, FiveUsedText, FivePaceText);
             RenderWindowRow(usage.SevenDay, isPrimary: false, showRemaining, now, SevenLabelText, SevenResetText, SevenBar, SevenUsedText, SevenPaceText);
@@ -90,7 +97,14 @@ public partial class ProviderCardControl : UserControl
             DataPanel.Visibility = Visibility.Collapsed;
             StatusPanel.Visibility = Visibility.Visible;
 
-            ApplyNeutralBadge(Loc.GetAvailabilityBadge(usage.Availability));
+            if (usage.Availability == ProviderAvailability.TokenExpired)
+            {
+                ApplyBadgeStyle(Loc.GetAvailabilityBadge(usage.Availability), PaceLevel.Elevated);
+            }
+            else
+            {
+                ApplyNeutralBadge(Loc.GetAvailabilityBadge(usage.Availability));
+            }
 
             var (title, hint) = Loc.GetAvailabilityText(usage);
             StatusTitle.Text = title;

@@ -98,6 +98,8 @@ irm https://claude.ai/install.ps1 | iex
 claude
 ```
 
+> **補足：** Claude Code の OAuth アクセストークンは、CLI を起動しない状態が続くと 8 時間で期限切れになります。本アプリは Claude Code 本体とのトークンローテーション競合や設定ファイル破損を防ぐため、直接トークンの書き換えは行わず、期限切れ時は「未ログイン」と区別して前回値を保持・案内表示し、Claude Code 側で `~/.claude/.credentials.json` が更新された瞬間に自動で取得を再開します。なお、Claude Code および Codex の使用量取得エンドポイントは非公式仕様のため、将来的に仕様変更される可能性があります。
+
 ### 2. Google Antigravity CLI（`agy`）
 
 PowerShell でインストールし、`agy` を起動してブラウザから Google アカウント（Google AI Pro / Ultra 等）でログインします。
