@@ -249,40 +249,44 @@ public sealed class AntigravityUsageService
         var isCmd = cliPath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
         var psi = new ProcessStartInfo
         {
-            FileName = isCmd ? "cmd.exe" : cliPath,
+            FileName = isCmd ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : cliPath,
             Arguments = isCmd ? $"/c \"\"{cliPath}\" {arguments}\"" : arguments,
             UseShellExecute = false,
             CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+        // Suppress agy's 15-minute detached auto-updater child process, which otherwise flashes a console window.
+        psi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true";
 
         using var proc = new Process { StartInfo = psi };
         proc.Start();
         try { proc.StandardInput.Close(); } catch { }
 
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
-        var stderrTask = proc.StandardError.ReadToEndAsync(ct);
-
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(25));
+
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+        var stderrTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
 
         try
         {
             await proc.WaitForExitAsync(timeoutCts.Token);
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            return (proc.ExitCode, stdout, stderr);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             try { proc.Kill(entireProcessTree: true); } catch { }
+            try { await Task.WhenAll(stdoutTask, stderrTask).WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
+            if (ct.IsCancellationRequested) throw;
             return (-1, string.Empty, "タイムアウトしました");
         }
-
-        var stdout = await stdoutTask;
-        var stderr = await stderrTask;
-        return (proc.ExitCode, stdout, stderr);
     }
 
     private static bool IsAuthRequired(string text)
