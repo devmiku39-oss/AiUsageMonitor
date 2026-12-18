@@ -217,6 +217,7 @@ public partial class UsagePopupWindow : Window
 
         SettingsOffsetLabelText.Text = Loc.T("タスクバー水平位置の微調整", "Taskbar horizontal offset");
         ToggleShowWidgetText.Text = Loc.T("タスクバーに常時表示", "Show on taskbar");
+        ToggleShowWindowLabelsText.Text = Loc.T("タスクバーに枠ラベル (5h / 7d) を表示", "Show 5h / 7d labels on taskbar");
         ToggleHideFullscreenText.Text = Loc.T("フルスクリーン時は自動非表示", "Hide in fullscreen");
         ToggleStartupText.Text = Loc.T("Windows 起動時に自動起動", "Launch at Windows startup");
         ToggleAutoUpdateText.Text = Loc.T("アップデートを自動確認", "Auto-check for updates");
@@ -332,6 +333,7 @@ public partial class UsagePopupWindow : Window
         OffsetValueText.Text = $"{s.TaskbarOffsetX} px";
 
         ShowWidgetToggle.IsChecked = s.ShowTaskbarWidget;
+        ShowWindowLabelsToggle.IsChecked = s.ShowTaskbarWindowLabels;
         HideFullscreenToggle.IsChecked = s.HideOnFullscreen;
         StartupToggle.IsChecked = s.LaunchAtStartup;
         AutoUpdateToggle.IsChecked = s.AutoCheckUpdates;
@@ -464,6 +466,7 @@ public partial class UsagePopupWindow : Window
         s.ShowAntigravityClaudeGpt = ShowAgyClaudeGptToggle.IsChecked == true;
         s.ShowCodex = ShowCodexToggle.IsChecked == true;
         s.ShowTaskbarWidget = ShowWidgetToggle.IsChecked == true;
+        s.ShowTaskbarWindowLabels = ShowWindowLabelsToggle.IsChecked == true;
         s.HideOnFullscreen = HideFullscreenToggle.IsChecked == true;
         s.LaunchAtStartup = StartupToggle.IsChecked == true;
         s.AutoCheckUpdates = AutoUpdateToggle.IsChecked == true;

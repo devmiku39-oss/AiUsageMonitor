@@ -98,10 +98,11 @@ public partial class TaskbarWidgetWindow : Window
         }
 
         var showRemaining = s.ShowRemaining;
-        ApplyProviderToRing(_coordinator.ClaudeUsage, showRemaining, now, ClaudeRing, ClaudeFiveText, ClaudeSevenText);
-        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, showRemaining, now, AgyGeminiRing, AgyGeminiFiveText, AgyGeminiSevenText);
-        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, showRemaining, now, AgyClaudeGptRing, AgyClaudeGptFiveText, AgyClaudeGptSevenText);
-        ApplyProviderToRing(_coordinator.CodexUsage, showRemaining, now, CodexRing, CodexFiveText, CodexSevenText);
+        var showLabels = s.ShowTaskbarWindowLabels;
+        ApplyProviderToRing(_coordinator.ClaudeUsage, showRemaining, showLabels, now, ClaudeRing, ClaudeFiveTag, ClaudeFiveText, ClaudeSevenTag, ClaudeSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, showRemaining, showLabels, now, AgyGeminiRing, AgyGeminiFiveTag, AgyGeminiFiveText, AgyGeminiSevenTag, AgyGeminiSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, showRemaining, showLabels, now, AgyClaudeGptRing, AgyClaudeGptFiveTag, AgyClaudeGptFiveText, AgyClaudeGptSevenTag, AgyClaudeGptSevenText);
+        ApplyProviderToRing(_coordinator.CodexUsage, showRemaining, showLabels, now, CodexRing, CodexFiveTag, CodexFiveText, CodexSevenTag, CodexSevenText);
 
         UpdateVisibilityAndLayout();
     }
@@ -109,13 +110,26 @@ public partial class TaskbarWidgetWindow : Window
     private static void ApplyProviderToRing(
         ProviderUsage usage,
         bool showRemaining,
+        bool showLabels,
         DateTimeOffset now,
         Controls.DualRingControl ring,
+        TextBlock fiveTag,
         TextBlock fiveText,
+        TextBlock sevenTag,
         TextBlock sevenText)
     {
         ring.HasData = usage.HasData;
         ring.ShowRemaining = showRemaining;
+
+        var tagVisibility = showLabels ? Visibility.Visible : Visibility.Collapsed;
+        fiveTag.Visibility = tagVisibility;
+        sevenTag.Visibility = tagVisibility;
+        fiveTag.Text = usage.FiveHour != null
+            ? Loc.FormatShortWindowTag(usage.FiveHour.WindowDuration, isPrimary: true)
+            : "5h";
+        sevenTag.Text = usage.SevenDay != null
+            ? Loc.FormatShortWindowTag(usage.SevenDay.WindowDuration, isPrimary: false)
+            : "7d";
 
         if (usage.HasData)
         {
@@ -303,6 +317,8 @@ public partial class TaskbarWidgetWindow : Window
         MenuOpenPopup.Header = Loc.T("詳細パネルを開く", "Open Details");
         MenuRefresh.Header = Loc.T("今すぐ更新", "Refresh Now");
         MenuSettings.Header = Loc.T("設定", "Settings");
+        MenuToggleWindowLabels.Header = Loc.T("枠ラベル (5h / 7d) を表示", "Show 5h / 7d labels");
+        MenuToggleWindowLabels.IsChecked = _settingsService.Current.ShowTaskbarWindowLabels;
         MenuHideWidget.Header = Loc.T("タスクバー表示を隠す", "Hide Taskbar Widget");
         MenuExit.Header = Loc.T("終了", "Exit");
 
@@ -319,6 +335,11 @@ public partial class TaskbarWidgetWindow : Window
     private void MenuOpenPopup_Click(object sender, RoutedEventArgs e) => WidgetClicked?.Invoke();
     private void MenuRefresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
     private void MenuSettings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+    private void MenuToggleWindowLabels_Click(object sender, RoutedEventArgs e)
+    {
+        _settingsService.Current.ShowTaskbarWindowLabels = MenuToggleWindowLabels.IsChecked;
+        _settingsService.Save();
+    }
     private void MenuHideWidget_Click(object sender, RoutedEventArgs e)
     {
         _settingsService.Current.ShowTaskbarWidget = false;
