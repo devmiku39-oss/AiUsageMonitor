@@ -41,6 +41,7 @@
                 <Separator />
                 <MenuItem x:Name="MenuSettings" Header="設定" Click="MenuSettings_Click" />
                 <MenuItem x:Name="MenuToggleWindowLabels" Header="枠ラベル (5h / 7d) を表示" IsCheckable="True" Click="MenuToggleWindowLabels_Click" />
+                <MenuItem x:Name="MenuSwapWindowRows" Header="上下の段を入替 (7dを上 / 5hを下)" IsCheckable="True" Click="MenuSwapWindowRows_Click" />
                 <MenuItem x:Name="MenuHideWidget" Header="タスクバー表示を隠す" Click="MenuHideWidget_Click" />
                 <Separator />
                 <MenuItem x:Name="MenuExit" Header="終了" Click="MenuExit_Click" />

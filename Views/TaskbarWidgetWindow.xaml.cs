@@ -99,10 +99,11 @@ public partial class TaskbarWidgetWindow : Window
 
         var showRemaining = s.ShowRemaining;
         var showLabels = s.ShowTaskbarWindowLabels;
-        ApplyProviderToRing(_coordinator.ClaudeUsage, showRemaining, showLabels, now, ClaudeRing, ClaudeFiveTag, ClaudeFiveText, ClaudeSevenTag, ClaudeSevenText);
-        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, showRemaining, showLabels, now, AgyGeminiRing, AgyGeminiFiveTag, AgyGeminiFiveText, AgyGeminiSevenTag, AgyGeminiSevenText);
-        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, showRemaining, showLabels, now, AgyClaudeGptRing, AgyClaudeGptFiveTag, AgyClaudeGptFiveText, AgyClaudeGptSevenTag, AgyClaudeGptSevenText);
-        ApplyProviderToRing(_coordinator.CodexUsage, showRemaining, showLabels, now, CodexRing, CodexFiveTag, CodexFiveText, CodexSevenTag, CodexSevenText);
+        var swapRows = s.SwapTaskbarWindowRows;
+        ApplyProviderToRing(_coordinator.ClaudeUsage, showRemaining, showLabels, swapRows, now, ClaudeRing, ClaudeFiveTag, ClaudeFiveText, ClaudeSevenTag, ClaudeSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityGeminiUsage, showRemaining, showLabels, swapRows, now, AgyGeminiRing, AgyGeminiFiveTag, AgyGeminiFiveText, AgyGeminiSevenTag, AgyGeminiSevenText);
+        ApplyProviderToRing(_coordinator.AntigravityClaudeGptUsage, showRemaining, showLabels, swapRows, now, AgyClaudeGptRing, AgyClaudeGptFiveTag, AgyClaudeGptFiveText, AgyClaudeGptSevenTag, AgyClaudeGptSevenText);
+        ApplyProviderToRing(_coordinator.CodexUsage, showRemaining, showLabels, swapRows, now, CodexRing, CodexFiveTag, CodexFiveText, CodexSevenTag, CodexSevenText);
 
         UpdateVisibilityAndLayout();
     }
@@ -111,6 +112,7 @@ public partial class TaskbarWidgetWindow : Window
         ProviderUsage usage,
         bool showRemaining,
         bool showLabels,
+        bool swapRows,
         DateTimeOffset now,
         Controls.DualRingControl ring,
         TextBlock fiveTag,
@@ -120,6 +122,13 @@ public partial class TaskbarWidgetWindow : Window
     {
         ring.HasData = usage.HasData;
         ring.ShowRemaining = showRemaining;
+
+        int fiveRow = swapRows ? 1 : 0;
+        int sevenRow = swapRows ? 0 : 1;
+        Grid.SetRow(fiveTag, fiveRow);
+        Grid.SetRow(fiveText, fiveRow);
+        Grid.SetRow(sevenTag, sevenRow);
+        Grid.SetRow(sevenText, sevenRow);
 
         var tagVisibility = showLabels ? Visibility.Visible : Visibility.Collapsed;
         fiveTag.Visibility = tagVisibility;
@@ -319,12 +328,18 @@ public partial class TaskbarWidgetWindow : Window
         MenuSettings.Header = Loc.T("設定", "Settings");
         MenuToggleWindowLabels.Header = Loc.T("枠ラベル (5h / 7d) を表示", "Show 5h / 7d labels");
         MenuToggleWindowLabels.IsChecked = _settingsService.Current.ShowTaskbarWindowLabels;
+        MenuSwapWindowRows.Header = Loc.T("上下の段を入替 (7dを上 / 5hを下)", "Swap rows (7d top / 5h bottom)");
+        MenuSwapWindowRows.IsChecked = _settingsService.Current.SwapTaskbarWindowRows;
         MenuHideWidget.Header = Loc.T("タスクバー表示を隠す", "Hide Taskbar Widget");
         MenuExit.Header = Loc.T("終了", "Exit");
 
-        var modeHint = _settingsService.Current.ShowRemaining
-            ? Loc.T("残り表示・外周: 5時間 / 内周: 7日間", "Remaining · Outer: 5h / Inner: Weekly")
-            : Loc.T("使用済み表示・外周: 5時間 / 内周: 7日間", "Used · Outer: 5h / Inner: Weekly");
+        var s = _settingsService.Current;
+        var rowHint = s.SwapTaskbarWindowRows
+            ? Loc.T("上段: 7日間 / 下段: 5時間", "Top: Weekly / Bottom: 5h")
+            : Loc.T("上段: 5時間 / 下段: 7日間", "Top: 5h / Bottom: Weekly");
+        var modeHint = s.ShowRemaining
+            ? Loc.T($"残り表示・外周: 5時間 / 内周: 7日間（{rowHint}）", $"Remaining · Outer: 5h / Inner: Weekly ({rowHint})")
+            : Loc.T($"使用済み表示・外周: 5時間 / 内周: 7日間（{rowHint}）", $"Used · Outer: 5h / Inner: Weekly ({rowHint})");
 
         ClaudePanel.ToolTip = $"Claude Code ({modeHint})";
         AgyGeminiPanel.ToolTip = $"{Loc.T("Antigravity Gemini 群", "Antigravity Gemini")} ({modeHint})";
@@ -338,6 +353,11 @@ public partial class TaskbarWidgetWindow : Window
     private void MenuToggleWindowLabels_Click(object sender, RoutedEventArgs e)
     {
         _settingsService.Current.ShowTaskbarWindowLabels = MenuToggleWindowLabels.IsChecked;
+        _settingsService.Save();
+    }
+    private void MenuSwapWindowRows_Click(object sender, RoutedEventArgs e)
+    {
+        _settingsService.Current.SwapTaskbarWindowRows = MenuSwapWindowRows.IsChecked;
         _settingsService.Save();
     }
     private void MenuHideWidget_Click(object sender, RoutedEventArgs e)
